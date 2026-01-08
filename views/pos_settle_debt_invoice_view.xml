@@ -29,32 +29,6 @@
                 <field name="partner_id"/>
                 <field name="session_id"/>
                 <field name="date_order"/>
-                
-                <!-- <filter string="Has Debt" name="has_debt" 
-                        domain="[('customer_due_total', '>', 0)]"/>
-                <filter string="Posted" name="posted" 
-                        domain="[('state', '=', 'posted')]"/>
-                <filter string="Paid" name="paid" 
-                        domain="[('state', '=', 'paid')]"/>
-                
-                <separator/> -->
-                <!-- <filter string="Today" name="today" 
-                        domain="[('date_order', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0,0,0)))]"/>
-                <filter string="This Week" name="week" 
-                        domain="[('date_order', '&gt;=', (context_today() - datetime.timedelta(days=context_today().weekday())).strftime('%Y-%m-%d'))]"/>
-                <filter string="This Month" name="month" 
-                        domain="[('date_order', '&gt;=', (context_today().replace(day=1)).strftime('%Y-%m-%d'))]"/>
-                 -->
-                <!-- <group expand="0" string="Group By">
-                    <filter string="Customer" name="group_by_partner" 
-                            context="{'group_by': 'partner_id'}"/>
-                    <filter string="Session" name="group_by_session" 
-                            context="{'group_by': 'session_id'}"/>
-                    <filter string="Order Date" name="group_by_date" 
-                            context="{'group_by': 'date_order:day'}"/>
-                    <filter string="Status" name="group_by_state" 
-                            context="{'group_by': 'state'}"/>
-                </group> -->
             </search>
         </field>
     </record>

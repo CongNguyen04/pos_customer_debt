@@ -2,59 +2,37 @@
 <odoo>
     <!-- List view cho debt orders -->
     <record id="view_pos_order_debt_list" model="ir.ui.view">
-        <field name="name">pos.order.debt.list</field>
+        <field name="name">pos.order.debt.list.custom</field>
         <field name="model">pos.order</field>
+        <field name="priority">1000</field>  <!--  Priority cao = không làm default -->
         <field name="arch" type="xml">
-            <list string="Debt Orders" decoration-danger="customer_due_total > 0">
-                <field name="name"/>
-                <field name="date_order"/>
-                <field name="session_id"/>
-                <field name="partner_id"/>
-                <field name="amount_total"/>
+            <list string="Debt Orders" 
+                  decoration-danger="customer_due_total > 0"
+                  create="false">
+                <field name="name" string="Order Ref"/>
+                <field name="date_order" string="Date"/>
+                <field name="session_id" string="Session"/>
+                <field name="partner_id" string="Customer"/>
+                <field name="amount_total" string="Total"/>
                 <field name="customer_due_total" string="Debt Amount"/>
-                <field name="state"/>
+                <field name="state" string="Status"/>
                 <field name="user_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
         </field>
     </record>
 
-    <!-- Search view cho debt orders -->
+    <!-- Search view riêng cho Debt Orders -->
     <record id="view_pos_order_debt_search" model="ir.ui.view">
         <field name="name">pos.order.debt.search</field>
         <field name="model">pos.order</field>
+        <field name="priority">1000</field>  <!--  Priority cao -->
         <field name="arch" type="xml">
             <search string="Debt Orders">
-                <field name="name"/>
-                <field name="partner_id"/>
-                <field name="session_id"/>
-                <field name="date_order"/>
-                
-                <!-- <filter string="Has Debt" name="has_debt" 
-                        domain="[('customer_due_total', '>', 0)]"/>
-                <filter string="Posted" name="posted" 
-                        domain="[('state', '=', 'posted')]"/>
-                <filter string="Paid" name="paid" 
-                        domain="[('state', '=', 'paid')]"/>
-                
-                <separator/>
-                <filter string="Today" name="today" 
-                        domain="[('date_order', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0,0,0)))]"/>
-                <filter string="This Week" name="week" 
-                        domain="[('date_order', '&gt;=', (context_today() - datetime.timedelta(days=context_today().weekday())).strftime('%Y-%m-%d'))]"/>
-                <filter string="This Month" name="month" 
-                        domain="[('date_order', '&gt;=', (context_today().replace(day=1)).strftime('%Y-%m-%d'))]"/>
-                
-                <group expand="0" string="Group By">
-                    <filter string="Customer" name="group_by_partner" 
-                            context="{'group_by': 'partner_id'}"/>
-                    <filter string="Session" name="group_by_session" 
-                            context="{'group_by': 'session_id'}"/>
-                    <filter string="Order Date" name="group_by_date" 
-                            context="{'group_by': 'date_order:day'}"/>
-                    <filter string="Status" name="group_by_state" 
-                            context="{'group_by': 'state'}"/>
-                </group> -->
+                <field name="name" string="Order Ref"/>
+                <field name="partner_id" string="Customer"/>
+                <field name="session_id" string="Session"/>
+                <field name="date_order" string="Date"/>
             </search>
         </field>
     </record>
