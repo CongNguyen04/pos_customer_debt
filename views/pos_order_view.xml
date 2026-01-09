@@ -13,7 +13,8 @@
                         type="object"
                         class="oe_highlight"
                         invisible="customer_due_total &lt;= 0 or state != 'paid'"
-                        icon="fa-money"/>
+                        icon="fa-money"
+                        groups="point_of_sale.group_pos_manager"/>
             </xpath>
             
             <!-- Hiển thị thông tin debt -->

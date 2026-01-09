@@ -45,7 +45,13 @@
     </record>
 
     <!-- Menu cha: Order Debt (cùng cấp với Orders, Products) -->
-    <menuitem id="menu_order_debt" name="Order Debt" parent="point_of_sale.menu_point_root" sequence="90" />
+    <menuitem 
+        id="menu_order_debt" 
+        name="Order Debt" 
+        parent="point_of_sale.menu_point_root" 
+        sequence="90" 
+        groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
+    />
 
     <!-- Menu con 1: Debt Orders -->
     <menuitem 
@@ -54,6 +60,7 @@
         parent="menu_order_debt"
         action="action_all_debt_orders"
         sequence="10"
+        groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
     />
 
     <!-- Menu con 2: Debt Invoices -->
@@ -63,6 +70,7 @@
         parent="menu_order_debt"
         action="action_all_debt_invoices"
         sequence="20"
+        groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
     />
 
 </odoo>

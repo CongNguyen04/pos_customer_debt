@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<templates id="template" xml:space='preserve'>
+    <t t-name="pos_customer_debt.CustomDropdownItemsInherit" t-inherit='CustomDropdownItems' t-inherit-mode='extension'>
+        <xpath expr="//t[@t-if='partnerInfos.posOrdersAmountDue gt 0']" position="replace">
+            <t t-if="!isShowHideSettleDebtOrderInvoice and partnerInfos.posOrdersAmountDue gt 0">
+                <DropdownItem onSelected="() => this.settleCustomerDue()">
+                    Settle orders
+                </DropdownItem>
+            </t>
+        </xpath>
+
+        <xpath expr="//t[@t-if='partnerInfos.invoicesAmountDue gt 0']" position="replace">
+            <t t-if="!isShowHideSettleDebtOrderInvoice and partnerInfos.invoicesAmountDue gt 0">
+                <DropdownItem onSelected="() => this.settleCustomerInvoices()">
+                    Settle invoices
+                </DropdownItem>
+            </t>
+        </xpath>
+
+    </t>
+</templates>
