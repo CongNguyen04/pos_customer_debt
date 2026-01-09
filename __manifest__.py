@@ -29,12 +29,16 @@ to synchronize customer debt with Odoo Accounting modules.
     "license": "LGPL-3",
     "depends": [
         "point_of_sale",
+        "pos_settle_due",
         "contacts",
     ],
     "data": [
+        'security/ir.model.access.csv',
         'views/pos_menu.xml',
         'views/pos_settle_debt_invoice_view.xml',
-        'views/pos_settle_debt_order_view.xml'
+        'views/pos_settle_debt_order_view.xml',
+        'views/pos_order_view.xml',
+        'wizard/pos_settle_debt_wiard.xml',
     ],
     "assets": {
         "point_of_sale._assets_pos": [

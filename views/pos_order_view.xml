@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inherit form view của pos.order -->
+    <record id="view_pos_order_form_settle_debt" model="ir.ui.view">
+        <field name="name">pos.order.form.settle.debt</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <!-- Thêm button vào header -->
+            <xpath expr="//header" position="inside">
+                <button name="action_settle_debt_payment"
+                        string="Settle Debt"
+                        type="object"
+                        class="oe_highlight"
+                        invisible="customer_due_total &lt;= 0 or state != 'paid'"
+                        icon="fa-money"/>
+            </xpath>
+            
+            <!-- Hiển thị thông tin debt -->
+            <xpath expr="//field[@name='amount_total']" position="after">
+                <field name="customer_due_total" 
+                       invisible="customer_due_total &lt;= 0"
+                       readonly="1"
+                       widget="monetary"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
