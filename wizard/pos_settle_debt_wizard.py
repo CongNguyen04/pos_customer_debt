@@ -1,41 +1,52 @@
-# models/pos_settle_debt_wizard.py
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
 
-class PosSettleDebtWizard(models.TransientModel):
-    _name = 'pos.settle.debt.wizard'
-    _description = 'Settle Debt Payment Wizard'
 
-    order_id = fields.Many2one('pos.order', string='Order', required=True, readonly=True)
-    partner_id = fields.Many2one('res.partner', string='Customer', related='order_id.partner_id', readonly=True)
-    debt_amount = fields.Monetary(string='Debt Amount', related='order_id.customer_due_total', readonly=True)
+class PosSettleDebtWizard(models.TransientModel):
+    _name = "pos.settle.debt.wizard"
+    _description = "Settle Debt Payment Wizard"
+
+    order_id = fields.Many2one(
+        "pos.order", string="Order", required=True, readonly=True
+    )
+    partner_id = fields.Many2one(
+        "res.partner", string="Customer", related="order_id.partner_id", readonly=True
+    )
+    debt_amount = fields.Monetary(
+        string="Debt Amount", related="order_id.customer_due_total", readonly=True
+    )
     payment_method_id = fields.Many2one(
-        'pos.payment.method', 
-        string='Payment Method', 
+        "pos.payment.method",
+        string="Payment Method",
         required=True,
-        domain="[('id', 'in', available_payment_method_ids)]"
+        domain="[('id', 'in', available_payment_method_ids)]",
     )
     available_payment_method_ids = fields.Many2many(
-        'pos.payment.method',
-        compute='_compute_available_payment_methods'
+        "pos.payment.method", compute="_compute_available_payment_methods"
     )
-    payment_amount = fields.Monetary(string='Payment Amount', required=True)
-    currency_id = fields.Many2one('res.currency', related='order_id.currency_id', readonly=True)
-    notes = fields.Text(string='Notes')
-    config_id = fields.Many2one('pos.config', related='order_id.config_id', readonly=True)
+    payment_amount = fields.Monetary(string="Payment Amount", required=True)
+    currency_id = fields.Many2one(
+        "res.currency", related="order_id.currency_id", readonly=True
+    )
+    notes = fields.Text(string="Notes")
+    config_id = fields.Many2one(
+        "pos.config", related="order_id.config_id", readonly=True
+    )
 
-    @api.depends('order_id', 'config_id')
+    @api.depends("order_id", "config_id")
     def _compute_available_payment_methods(self):
         for wizard in self:
             if wizard.config_id:
                 # Lọc payment methods, loại trừ "pay_later"
-                wizard.available_payment_method_ids = wizard.config_id.payment_method_ids.filtered(
-                    lambda pm: pm.type != 'pay_later'
+                wizard.available_payment_method_ids = (
+                    wizard.config_id.payment_method_ids.filtered(
+                        lambda pm: pm.type != "pay_later"
+                    )
                 )
             else:
                 wizard.available_payment_method_ids = False
 
-    @api.onchange('order_id')
+    @api.onchange("order_id")
     def _onchange_order_id(self):
         if self.order_id:
             self.payment_amount = self.order_id.customer_due_total
@@ -43,96 +54,135 @@ class PosSettleDebtWizard(models.TransientModel):
     def action_settle_payment(self):
         """Tạo order mới để settle debt giống như trong POS"""
         self.ensure_one()
-        
+
         if self.payment_amount <= 0:
             raise UserError(_("Payment amount must be greater than 0."))
-        
+
         if self.payment_amount > self.debt_amount:
             raise UserError(_("Payment amount cannot exceed debt amount."))
-        
+
         # Tạo order mới để settle debt
         new_order = self._create_settle_order()
-        
+
         # Cập nhật debt của order gốc
         # self._update_original_order_debt()
-        
+
         return {
-            'type': 'ir.actions.client',
-            'tag': 'display_notification',
-            'params': {
-                'title': _('Success'),
-                'message': _('Debt payment has been recorded. Order: %s') % new_order.name,
-                'type': 'success',
-                'next': {
-                    'type': 'ir.actions.act_window',
-                    'res_model': 'pos.order',
-                    'res_id': new_order.id,
-                    'views': [[False, 'form']],
-                    'target': 'current',
-                }
-            }
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Success"),
+                "message": _("Debt payment has been recorded. Order: %s")
+                % new_order.name,
+                "type": "success",
+                "next": {
+                    "type": "ir.actions.act_window",
+                    "res_model": "pos.order",
+                    "res_id": new_order.id,
+                    "views": [[False, "form"]],
+                    "target": "current",
+                },
+            },
         }
 
     def _create_settle_order(self):
         """Tạo order mới để ghi nhận thanh toán debt"""
         # Tìm session đang mở của config
-        session = self.env['pos.session'].search([
-            ('config_id', '=', self.config_id.id),
-            ('state', '=', 'opened')
-        ], limit=1)
-        
+        session = self.env["pos.session"].search(
+            [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
+        )
+
+        payment_method_later = self.env['pos.payment.method'].search([
+            ('id', 'in', self.config_id.payment_method_ids.ids),
+        ]).filtered(lambda p:p.type=='pay_later')
+        method_later = None
+        if len(payment_method_later) > 1:
+           method_later = payment_method_later[1]
+        else:
+            method_later = payment_method_later
+
         if not session:
-            raise UserError(_("No open POS session found for this configuration. Please open a session first."))
-        
+            raise UserError(
+                _(
+                    "No open POS session found for this configuration. Please open a session first."
+                )
+            )
+
         # Tạo order mới
         order_vals = {
-            'session_id': session.id,
-            'config_id': self.config_id.id,
-            'partner_id': self.partner_id.id,
-            'pricelist_id': self.partner_id.property_product_pricelist.id,
-            'fiscal_position_id': self.partner_id.property_account_position_id.id if self.partner_id.property_account_position_id else False,
-            'internal_note': _('Settlement payment for order %s. %s') % (self.order_id.name, self.notes or ''),
-            'amount_tax': 0.0,
-            'amount_total': 0.0,
-            'amount_paid': 0.0,
-            'amount_return': 0.0,
+            "session_id": session.id,
+            "config_id": self.config_id.id,
+            "partner_id": self.partner_id.id,
+            "pricelist_id": self.partner_id.property_product_pricelist.id,
+            "fiscal_position_id": (
+                self.partner_id.property_account_position_id.id
+                if self.partner_id.property_account_position_id
+                else False
+            ),
+            "internal_note": "",
+            "amount_tax": 0.0,
+            "amount_total": 0.0,
+            "amount_paid": 0.0,
+            "amount_return": 0.0,
         }
-        
-        new_order = self.env['pos.order'].create(order_vals)
-        
+
+        new_order = self.env["pos.order"].create(order_vals)
+
         # Thêm order line cho settle debt product
         settle_product = self.config_id.settle_due_product_id
         if not settle_product:
             raise UserError(_("Settle due product is not configured in POS settings."))
-        
+
         orderline_vals = {
-            'order_id': new_order.id,
-            'product_id': settle_product.id,
-            'price_unit': self.payment_amount,
-            'qty': 0,
-            'tax_ids': [(6, 0, [])],  # No taxes
-            'full_product_name': _('Settlement for %s') % self.order_id.name,
-            'price_subtotal': 0.0,
-            'price_subtotal_incl': 0.0,
+            "order_id": new_order.id,
+            "product_id": settle_product.id,
+            "price_unit": self.payment_amount,
+            "qty": 0,
+            "tax_ids": [(6, 0, [])],
+            "full_product_name": _("Settlement for %s") % self.order_id.name,
+            "price_subtotal": 0.0,
+            "price_subtotal_incl": 0.0,
+            "settled_order_id": self.order_id.id,
+            "settled_invoice_id": False,
         }
-        
-        self.env['pos.order.line'].create(orderline_vals)
-        
-        # Thêm payment line
+
+        new_order_line = self.env["pos.order.line"].create(orderline_vals)
+
+        # update order old
+        self.order_id.write(
+            {
+                "customer_due_total": self.order_id.customer_due_total,
+                "init_customer_due_total": self.order_id.init_customer_due_total,
+                "settled_order_line_ids": new_order_line,
+                "settled_orders_count": len(new_order_line),
+                "commercial_partner_id": self.partner_id,
+            }
+        )
+
+        # Thêm payment line 1
         payment_vals = {
-            'pos_order_id': new_order.id,
-            'payment_method_id': self.payment_method_id.id,
-            'amount': self.payment_amount,
+            "pos_order_id": new_order.id,
+            "payment_method_id": self.payment_method_id.id,
+            "amount": self.payment_amount,
         }
-        
-        self.env['pos.payment'].create(payment_vals)
-        
+
+        self.env["pos.payment"].create(payment_vals)
+
+        # Thêm payment line 2
+        payment_vals_2 = {
+            "pos_order_id": new_order.id,
+            "payment_method_id": method_later.id,
+            "amount": -self.payment_amount,
+        }
+
+        self.env["pos.payment"].create(payment_vals_2)
+
         # Validate order
         new_order.action_pos_order_paid()
-        
+
         # Link order mới với order gốc
-        self._link_settle_order(new_order)
-        
+        # self._link_settle_order(new_order)
+
         return new_order
 
     def _link_settle_order(self, settle_order):
@@ -140,19 +190,19 @@ class PosSettleDebtWizard(models.TransientModel):
         # Tạo order line trong order gốc để track việc thanh toán
         # Sử dụng qty = 0 để không ảnh hưởng đến tính toán
         orderline_vals = {
-            'order_id': self.order_id.id,
-            'product_id': self.config_id.settle_due_product_id.id,
-            'price_unit': -self.payment_amount,  # Số âm để trừ debt
-            'qty': 0,  # Qty = 0 để không tính vào total
-            'full_product_name': _('Settled by %s') % settle_order.name,
-            'price_subtotal': 0.0,
-            'price_subtotal_incl': 0.0,
+            "order_id": self.order_id.id,
+            "product_id": self.config_id.settle_due_product_id.id,
+            "price_unit": -self.payment_amount,  # Số âm để trừ debt
+            "qty": 0,  # Qty = 0 để không tính vào total
+            "full_product_name": _("Settled by %s") % settle_order.name,
+            "price_subtotal": 0.0,
+            "price_subtotal_incl": 0.0,
         }
-        
-        line = self.env['pos.order.line'].create(orderline_vals)
-        
+
+        line = self.env["pos.order.line"].create(orderline_vals)
+
         # Cập nhật settled_order_id nếu model có field này
-        if hasattr(line, 'settled_order_id'):
+        if hasattr(line, "settled_order_id"):
             line.settled_order_id = settle_order.id
 
     def _update_original_order_debt(self):
