@@ -26,20 +26,36 @@
         <field name="res_model">account.move</field>
         <field name="view_mode">list,form</field>
         <field name="domain">[
-            ('move_type', '=', 'out_invoice'),
-            ('state', '=', 'posted'),
-            ('payment_state', 'in', ['not_paid', 'partial'])
+            ('payment_state', '=', 'not_paid'),
+            ('pos_amount_unsettled', '&gt;', 0)
         ]</field>
-        <field name="context">{
-            'search_default_unpaid': 1,
-            'search_default_group_by_partner': 1,
-        }</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
                 No unpaid invoices found
             </p>
             <p>
                 All unpaid invoices will appear here.
+            </p>
+        </field>
+    </record>
+
+    <record id="action_all_debt_order_invoices" model="ir.actions.act_window">
+        <field name="name">Debt Order Invoices</field>
+        <field name="res_model">pos.order</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">
+            [
+                ('account_move', '!=', False),
+                ('account_move.payment_state', '=', 'not_paid'),
+                ('account_move.pos_amount_unsettled', '&gt;', 0)
+            ]
+        </field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No debt orders found
+            </p>
+            <p>
+                All orders with outstanding debt will appear here.
             </p>
         </field>
     </record>
@@ -63,13 +79,23 @@
         groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
     />
 
-    <!-- Menu con 2: Debt Invoices -->
+    <!-- Menu con 3: Debt Order Invoices -->
     <menuitem 
         id="menu_settle_invoices"
         name="Settle Invoices" 
         parent="menu_order_debt"
         action="action_all_debt_invoices"
         sequence="20"
+        groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
+    />
+
+    <!-- Menu con 2: Debt Invoices -->
+    <menuitem 
+        id="menu_settle_order_invoices"
+        name="Settle Order Invoices" 
+        parent="menu_order_debt"
+        action="action_all_debt_order_invoices"
+        sequence="30"
         groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager"
     />
 

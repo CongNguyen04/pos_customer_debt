@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+    <record id="view_pos_order_invoice_debt_list" model="ir.ui.view">
+        <field name="name">pos.order.debt.list.custom</field>
+        <field name="model">pos.order</field>
+        <field name="priority">1500</field>        <!--  Priority cao = không làm default -->
+        <field name="arch" type="xml">
+            <list string="Debt Orders" create="false">
+                <field name="name" string="Order Ref"/>
+                <field name="date_order" string="Date"/>
+                <field name="session_id" string="Session"/>
+                <field name="partner_id" string="Customer"/>
+                <field name="amount_total" string="Total"/>
+                <field name="customer_due_total" string="Debt Amount"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pos_order_debt_search" model="ir.ui.view">
+        <field name="name">pos.order.debt.search</field>
+        <field name="model">pos.order</field>
+        <field name="priority">1500</field>        <!--  Priority cao -->
+        <field name="arch" type="xml">
+            <search string="Debt Orders">
+                <field name="name" string="Order Ref"/>
+                <field name="partner_id" string="Customer"/>
+                <field name="session_id" string="Session"/>
+                <field name="date_order" string="Date"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_all_debt_order_invoices" model="ir.actions.act_window">
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pos_order_invoice_debt_list')}),
+            (0, 0, {'view_mode': 'form'})]"/>
+        <field name="search_view_id" ref="view_pos_order_debt_search"/>
+    </record>
+</odoo>

@@ -1,44 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Tree view cho debt orders -->
-    <record id="view_pos_order_debt_list" model="ir.ui.view">
-        <field name="name">pos.order.debt.list</field>
-        <field name="model">pos.order</field>
+    <!-- List view cho debt orders -->
+    <record id="view_account_move_debt_list" model="ir.ui.view">
+        <field name="name">account.move.debt.list</field>
+        <field name="model">account.move</field>
         <field name="arch" type="xml">
-            <list string="Debt Orders" decoration-danger="customer_due_total > 0">
+            <list string="Debt Invoices" decoration-danger="amount_residual &gt; 0">
                 <field name="name"/>
-                <field name="date_order"/>
-                <field name="session_id"/>
+                <field name="invoice_date"/>
                 <field name="partner_id"/>
+                <field name="move_type"/>
                 <field name="amount_total"/>
-                <field name="customer_due_total" string="Debt Amount"/>
+                <field name="amount_residual" string="Unpaid Amount"/>
+                <field name="payment_state"/>
                 <field name="state"/>
-                <field name="user_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
         </field>
     </record>
 
-    <!-- Search view cho debt orders -->
-    <record id="view_pos_order_debt_search" model="ir.ui.view">
-        <field name="name">pos.order.debt.search</field>
-        <field name="model">pos.order</field>
+    <record id="view_account_move_debt_search" model="ir.ui.view">
+        <field name="name">account.move.debt.search</field>
+        <field name="model">account.move</field>
         <field name="arch" type="xml">
-            <search string="Debt Orders">
+            <search string="Debt Invoices">
                 <field name="name"/>
                 <field name="partner_id"/>
-                <field name="session_id"/>
-                <field name="date_order"/>
             </search>
         </field>
     </record>
 
     <!-- Gắn list view và search view vào action -->
-    <record id="action_all_debt_orders" model="ir.actions.act_window">
+    <record id="action_all_debt_invoices" model="ir.actions.act_window">
         <field name="view_ids" eval="[(5, 0, 0),
-            (0, 0, {'view_mode': 'list', 'view_id': ref('view_pos_order_debt_list')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_account_move_debt_list')}),
             (0, 0, {'view_mode': 'form'})]"/>
-        <field name="search_view_id" ref="view_pos_order_debt_search"/>
+        <field name="search_view_id" ref="view_account_move_debt_search"/>
     </record>
 
 </odoo>
