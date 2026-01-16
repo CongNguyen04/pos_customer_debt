@@ -50,10 +50,10 @@ class PosSettleDebtWizard(models.TransientModel):
     def _compute_debt_amount(self):
         settle_source = self._get_settle_source()
         for wizard in self:
-            if settle_source == 'pos_order_debt':
+            if settle_source == "pos_order_debt":
                 wizard.debt_amount = wizard.order_id.customer_due_total
             else:
-                account_move =  wizard.order_id.account_move
+                account_move = wizard.order_id.account_move
                 if not account_move:
                     raise UserError("Not Account move in Wizard compute debt amount")
                 wizard.debt_amount = account_move.pos_amount_unsettled
@@ -64,7 +64,7 @@ class PosSettleDebtWizard(models.TransientModel):
         order_id = self.order_id
         if not order_id:
             raise UserError("Not order in Settle Debt Wizard")
-        
+
         if settle_source == "pos_order_debt":
             self.payment_amount = self.order_id.customer_due_total
         else:
@@ -106,6 +106,7 @@ class PosSettleDebtWizard(models.TransientModel):
 
     def _create_settle_order(self):
         """Tạo order mới để ghi nhận thanh toán debt"""
+        settle_source = self._get_settle_source()
         # Tìm session đang mở của config
         session = self.env["pos.session"].search(
             [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
@@ -167,22 +168,36 @@ class PosSettleDebtWizard(models.TransientModel):
             "full_product_name": _("Settlement for %s") % self.order_id.name,
             "price_subtotal": 0.0,
             "price_subtotal_incl": 0.0,
-            "settled_order_id": self.order_id.id,
-            "settled_invoice_id": False,
+            "settled_order_id": (
+                self.order_id.id if settle_source == "pos_order_debt" else False
+            ),
+            "settled_invoice_id": (
+                False
+                if settle_source == "pos_order_debt"
+                else self.order_id.account_move.id
+            ),
         }
 
         new_order_line = self.env["pos.order.line"].create(orderline_vals)
 
-        # update order old
-        self.order_id.write(
-            {
-                "customer_due_total": self.order_id.customer_due_total,
-                "init_customer_due_total": self.order_id.init_customer_due_total,
-                "settled_order_line_ids": new_order_line,
-                "settled_orders_count": len(new_order_line),
-                "commercial_partner_id": self.partner_id,
-            }
-        )
+        if settle_source == "pos_order_debt":
+            # update order old
+            self.order_id.write(
+                {
+                    "customer_due_total": self.order_id.customer_due_total,
+                    "init_customer_due_total": self.order_id.init_customer_due_total,
+                    "settled_order_line_ids": new_order_line,
+                    "settled_orders_count": len(new_order_line),
+                    "commercial_partner_id": self.partner_id,
+                }
+            )
+        else:
+            account_move = self.order_id.account_move
+            if not account_move:
+                raise UserError("Not account move in create order wizard")
+            account_move.sudo().write(
+                {"pos_order_line_ids": new_order_line, "pos_amount_unsettled": 0.0}
+            )
 
         # Thêm payment line 1
         payment_vals = {
