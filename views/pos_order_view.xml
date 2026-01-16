@@ -8,8 +8,26 @@
         <field name="arch" type="xml">
             <!-- Thêm button vào header -->
             <xpath expr="//header" position="inside">
-                <button name="action_settle_debt_payment" string="Settle Debt" type="object" class="oe_highlight" invisible="customer_due_total &lt;= 0" icon="fa-money" groups="point_of_sale.group_pos_manager"/>
-                <button name="action_settle_debt_payment" string="Settle Order Invoice Debt" type="object" class="oe_highlight" invisible="not show_settle_button" icon="fa-money" groups="point_of_sale.group_pos_manager"/>
+                <button 
+                    name="action_settle_debt_payment" 
+                    string="Settle Order Debt" 
+                    type="object" 
+                    class="oe_highlight" 
+                    invisible="customer_due_total &lt;= 0" 
+                    icon="fa-money" 
+                    groups="point_of_sale.group_pos_manager" 
+                    context="{'settle_source': 'pos_order_debt'}"
+                />
+                <button 
+                    name="action_settle_debt_payment" 
+                    string="Settle Order Invoice Debt" 
+                    type="object" class="oe_highlight" 
+                    invisible="not show_settle_button" 
+                    icon="fa-money" 
+                    groups="point_of_sale.group_pos_manager"
+                    context="{'settle_source': 'pos_order_invoice_debt'}"
+                />
+
             </xpath>
 
             <!-- Hiển thị thông tin debt -->

@@ -13,7 +13,7 @@ class PosSettleDebtWizard(models.TransientModel):
         "res.partner", string="Customer", related="order_id.partner_id", readonly=True
     )
     debt_amount = fields.Monetary(
-        string="Debt Amount", related="order_id.customer_due_total", readonly=True
+        string="Debt Amount", compute="_compute_debt_amount", readonly=True
     )
     payment_method_id = fields.Many2one(
         "pos.payment.method",
@@ -46,10 +46,32 @@ class PosSettleDebtWizard(models.TransientModel):
             else:
                 wizard.available_payment_method_ids = False
 
+    @api.depends("order_id")
+    def _compute_debt_amount(self):
+        settle_source = self._get_settle_source()
+        for wizard in self:
+            if settle_source == 'pos_order_debt':
+                wizard.debt_amount = wizard.order_id.customer_due_total
+            else:
+                account_move =  wizard.order_id.account_move
+                if not account_move:
+                    raise UserError("Not Account move in Wizard compute debt amount")
+                wizard.debt_amount = account_move.pos_amount_unsettled
+
     @api.onchange("order_id")
     def _onchange_order_id(self):
-        if self.order_id:
+        settle_source = self._get_settle_source()
+        order_id = self.order_id
+        if not order_id:
+            raise UserError("Not order in Settle Debt Wizard")
+        
+        if settle_source == "pos_order_debt":
             self.payment_amount = self.order_id.customer_due_total
+        else:
+            account_move = self.order_id.account_move
+            if not account_move:
+                raise UserError("Not account move in Settle Debt Wizard")
+            self.payment_amount = account_move.pos_amount_unsettled
 
     def action_settle_payment(self):
         """Tạo order mới để settle debt giống như trong POS"""
@@ -63,9 +85,6 @@ class PosSettleDebtWizard(models.TransientModel):
 
         # Tạo order mới để settle debt
         new_order = self._create_settle_order()
-
-        # Cập nhật debt của order gốc
-        # self._update_original_order_debt()
 
         return {
             "type": "ir.actions.client",
@@ -92,12 +111,18 @@ class PosSettleDebtWizard(models.TransientModel):
             [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
         )
 
-        payment_method_later = self.env['pos.payment.method'].search([
-            ('id', 'in', self.config_id.payment_method_ids.ids),
-        ]).filtered(lambda p:p.type=='pay_later')
+        payment_method_later = (
+            self.env["pos.payment.method"]
+            .search(
+                [
+                    ("id", "in", self.config_id.payment_method_ids.ids),
+                ]
+            )
+            .filtered(lambda p: p.type == "pay_later")
+        )
         method_later = None
         if len(payment_method_later) > 1:
-           method_later = payment_method_later[1]
+            method_later = payment_method_later[1]
         else:
             method_later = payment_method_later
 
@@ -180,32 +205,14 @@ class PosSettleDebtWizard(models.TransientModel):
         # Validate order
         new_order.action_pos_order_paid()
 
-        # Link order mới với order gốc
-        # self._link_settle_order(new_order)
-
         return new_order
 
-    def _link_settle_order(self, settle_order):
-        """Liên kết order settle với order gốc"""
-        # Tạo order line trong order gốc để track việc thanh toán
-        # Sử dụng qty = 0 để không ảnh hưởng đến tính toán
-        orderline_vals = {
-            "order_id": self.order_id.id,
-            "product_id": self.config_id.settle_due_product_id.id,
-            "price_unit": -self.payment_amount,  # Số âm để trừ debt
-            "qty": 0,  # Qty = 0 để không tính vào total
-            "full_product_name": _("Settled by %s") % settle_order.name,
-            "price_subtotal": 0.0,
-            "price_subtotal_incl": 0.0,
-        }
+    def _get_settle_source(self):
+        context = self.env.context
+        if not context:
+            raise UserError(f"Not context Pos settle debt Wizard")
 
-        line = self.env["pos.order.line"].create(orderline_vals)
-
-        # Cập nhật settled_order_id nếu model có field này
-        if hasattr(line, "settled_order_id"):
-            line.settled_order_id = settle_order.id
-
-    def _update_original_order_debt(self):
-        """Cập nhật debt của order gốc"""
-        # Trigger recompute của customer_due_total
-        self.order_id._compute_customer_due_total()
+        settle_source = context.get("settle_source", "")
+        if not settle_source:
+            raise UserError(f"Not settle source Pos settle debt Wizard")
+        return settle_source
