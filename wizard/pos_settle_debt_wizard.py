@@ -29,6 +29,7 @@ class PosSettleDebtWizard(models.TransientModel):
         "res.currency", related="order_id.currency_id", readonly=True
     )
     notes = fields.Text(string="Notes")
+    invoice = fields.Boolean(string="To invoice", default=False)
     config_id = fields.Many2one(
         "pos.config", related="order_id.config_id", readonly=True
     )
@@ -155,9 +156,19 @@ class PosSettleDebtWizard(models.TransientModel):
         new_order = self.env["pos.order"].create(order_vals)
 
         # Thêm order line cho settle debt product
-        settle_product = self.config_id.settle_due_product_id
+        settle_product = (
+            self.config_id.settle_due_product_id
+            if not self.invoice
+            else self.config_id.settle_invoice_product_id
+        )
         if not settle_product:
             raise UserError(_("Settle due product is not configured in POS settings."))
+
+        full_product_name = (
+            _("Settlement for %s") % self.order_id.name
+            if settle_source == "pos_order_debt"
+            else self.order_id.account_move.name
+        )
 
         orderline_vals = {
             "order_id": new_order.id,
@@ -165,7 +176,7 @@ class PosSettleDebtWizard(models.TransientModel):
             "price_unit": self.payment_amount,
             "qty": 0,
             "tax_ids": [(6, 0, [])],
-            "full_product_name": _("Settlement for %s") % self.order_id.name,
+            "full_product_name": full_product_name or "",
             "price_subtotal": 0.0,
             "price_subtotal_incl": 0.0,
             "settled_order_id": (
@@ -179,7 +190,7 @@ class PosSettleDebtWizard(models.TransientModel):
         }
 
         new_order_line = self.env["pos.order.line"].create(orderline_vals)
-        
+
         order_old_vals = {
             "customer_due_total": self.order_id.customer_due_total,
             "init_customer_due_total": self.order_id.init_customer_due_total,
@@ -219,6 +230,8 @@ class PosSettleDebtWizard(models.TransientModel):
 
         # Validate order
         new_order.action_pos_order_paid()
+        if self.invoice:
+            new_order.action_pos_order_invoice()
 
         return new_order
 
