@@ -4,18 +4,21 @@
     <record id="view_pos_order_debt_list" model="ir.ui.view">
         <field name="name">pos.order.debt.list.custom</field>
         <field name="model">pos.order</field>
-        <field name="priority">1000</field>  <!--  Priority cao = không làm default -->
+        <field name="priority">1000</field>        <!--  Priority cao = không làm default -->
         <field name="arch" type="xml">
-            <list string="Debt Orders" 
-                  decoration-danger="customer_due_total > 0"
-                  create="false">
-                <field name="name" string="Order Ref"/>
+            <list string="Debt Orders" create="false">
                 <field name="date_order" string="Date"/>
+                <field name="name" string="Order Ref"/>
                 <field name="session_id" string="Session"/>
+                <field name="pos_reference" string="Receipt Number"/>
                 <field name="partner_id" string="Customer"/>
                 <field name="amount_total" string="Total"/>
                 <field name="customer_due_total" string="Debt Amount"/>
-                <field name="state" string="Status"/>
+                <field name="payment_status" widget="badge" string="Payment Status" 
+                    decoration-warning="payment_status == 'partial_payment'" 
+                    decoration-success="payment_status == 'fully_paid'" 
+                    decoration-danger="payment_status == 'unpaid'"
+                />
                 <field name="user_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
@@ -26,7 +29,7 @@
     <record id="view_pos_order_debt_search" model="ir.ui.view">
         <field name="name">pos.order.debt.search</field>
         <field name="model">pos.order</field>
-        <field name="priority">1000</field>  <!--  Priority cao -->
+        <field name="priority">1000</field>        <!--  Priority cao -->
         <field name="arch" type="xml">
             <search string="Debt Orders">
                 <field name="name" string="Order Ref"/>
