@@ -12,8 +12,8 @@
                 <field name="session_id" string="Session"/>
                 <field name="pos_reference" string="Receipt Number"/>
                 <field name="partner_id" string="Customer"/>
-                <field name="amount_total" string="Total"/>
-                <field name="customer_due_total" string="Debt Amount"/>
+                <field name="amount_total" string="Total" sum="Total"/>
+                <field name="customer_due_total" string="Debt Amount" sum="Total Debt"/>
                 <field name="payment_status" widget="badge" string="Payment Status" 
                     decoration-warning="payment_status == 'partial_payment'" 
                     decoration-success="payment_status == 'fully_paid'" 

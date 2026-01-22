@@ -87,6 +87,15 @@ class PosSettleDebtWizard(models.TransientModel):
         # Tạo order mới để settle debt
         new_order = self._create_settle_order()
 
+        settle_order = self.order_id
+        if not settle_order:
+            raise UserError("Not order settle in action settle payment")
+        customer_due_total = settle_order.customer_due_total
+        if customer_due_total == 0.0:
+            settle_order.write({"payment_status": "fully_paid"})
+        else:
+            settle_order.write({"payment_status": "partial_payment"})
+
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -194,8 +203,8 @@ class PosSettleDebtWizard(models.TransientModel):
         order_old_vals = {
             # "customer_due_total": self.order_id.customer_due_total,
             # "init_customer_due_total": self.order_id.init_customer_due_total,
-            "settled_order_line_ids": new_order_line,
-            "settled_orders_count": len(new_order_line),
+            "settled_order_line_ids": [(4, new_order_line.id)],
+            "settled_orders_count": len(self.order_id.settled_order_line_ids),
             "commercial_partner_id": self.partner_id,
         }
         if settle_source == "pos_order_debt":
