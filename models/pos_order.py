@@ -43,6 +43,10 @@ class PosOrder(models.Model):
     )
     def _compute_payment_status(self):
         for record in self:
+            settled_order_id = record.lines.filtered(lambda l: l.settled_order_id)
+            if settled_order_id:
+                _logger.warning(f'Record settle payment not set payment status')
+                continue
             payment_ids = record.payment_ids
             if not payment_ids:
                 raise UserError('Not payment id in compute payment status in model pos order')
