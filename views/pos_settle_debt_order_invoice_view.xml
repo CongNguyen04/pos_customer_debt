@@ -7,10 +7,18 @@
         <field name="arch" type="xml">
             <list string="Debt Orders" create="false">
                 <field name="name" string="Order Ref"/>
+                <field name="name_invoice" string="Number invoice"/>
                 <field name="date_order" string="Date"/>
                 <field name="session_id" string="Session"/>
                 <field name="partner_id" string="Customer"/>
-                <field name="amount_total" string="Total"/>
+                <field name="amount_total" string="Total Order" optional="hide"/>
+                <field name="amount_total_invoice" string="Total Invoice" sum="Total Invoice"/>
+                <field name="pos_amount_unsettled_invoice" string="Due" sum="Due"/>
+                <field name="payment_status" widget="badge" string="Payment Status" 
+                    decoration-warning="payment_status == 'partial_payment'" 
+                    decoration-success="payment_status == 'fully_paid'" 
+                    decoration-danger="payment_status == 'unpaid'"
+                />
             </list>
         </field>
     </record>

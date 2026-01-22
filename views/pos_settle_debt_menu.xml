@@ -53,9 +53,9 @@
         <field name="view_mode">list,form</field>
         <field name="domain">
             [
+                ('payment_ids.payment_method_id.journal_id', '=', False),
                 ('account_move', '!=', False),
-                ('account_move.payment_state', '=', 'not_paid'),
-                ('account_move.pos_amount_unsettled', '&gt;', 0)
+                ("amount_total", "&gt;", 0)
             ]
         </field>
         <field name="help" type="html">

@@ -77,7 +77,7 @@ class PosSettleDebtWizard(models.TransientModel):
     def action_settle_payment(self):
         """Tạo order mới để settle debt giống như trong POS"""
         self.ensure_one()
-
+        settle_source = self._get_settle_source()
         if self.payment_amount <= 0:
             raise UserError(_("Payment amount must be greater than 0."))
 
@@ -86,15 +86,21 @@ class PosSettleDebtWizard(models.TransientModel):
 
         # Tạo order mới để settle debt
         new_order = self._create_settle_order()
-
         settle_order = self.order_id
         if not settle_order:
             raise UserError("Not order settle in action settle payment")
-        customer_due_total = settle_order.customer_due_total
-        if customer_due_total == 0.0:
-            settle_order.write({"payment_status": "fully_paid"})
+        if settle_source == "pos_order_debt":
+            customer_due_total = settle_order.customer_due_total
+            if customer_due_total == 0.0:
+                settle_order.write({"payment_status": "fully_paid"})
+            else:
+                settle_order.write({"payment_status": "partial_payment"})
         else:
-            settle_order.write({"payment_status": "partial_payment"})
+            pos_amount_unsettled_invoice = settle_order.pos_amount_unsettled_invoice
+            if pos_amount_unsettled_invoice == 0.0:
+                settle_order.write({"payment_status": "fully_paid"})
+            else:
+                settle_order.write({"payment_status": "partial_payment"})
 
         return {
             "type": "ir.actions.client",
@@ -216,7 +222,7 @@ class PosSettleDebtWizard(models.TransientModel):
             if not account_move:
                 raise UserError("Not account move in create order wizard")
             account_move.sudo().write(
-                {"pos_order_line_ids": new_order_line, "pos_amount_unsettled": 0.0}
+                {"pos_order_line_ids": [(4, new_order_line.id)], "pos_amount_unsettled": 0.0}
             )
 
         # Thêm payment line 1
