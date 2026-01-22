@@ -192,8 +192,8 @@ class PosSettleDebtWizard(models.TransientModel):
         new_order_line = self.env["pos.order.line"].create(orderline_vals)
 
         order_old_vals = {
-            "customer_due_total": self.order_id.customer_due_total,
-            "init_customer_due_total": self.order_id.init_customer_due_total,
+            # "customer_due_total": self.order_id.customer_due_total,
+            # "init_customer_due_total": self.order_id.init_customer_due_total,
             "settled_order_line_ids": new_order_line,
             "settled_orders_count": len(new_order_line),
             "commercial_partner_id": self.partner_id,
