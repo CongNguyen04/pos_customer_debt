@@ -28,25 +28,6 @@
         </field>
     </record>
 
-    <!-- Action hiển thị tất cả hóa đơn công nợ -->
-    <record id="action_all_debt_invoices" model="ir.actions.act_window">
-        <field name="name">Debt Invoices</field>
-        <field name="res_model">account.move</field>
-        <field name="view_mode">list,form</field>
-        <field name="domain">[
-            ('payment_state', '=', 'not_paid'),
-            ('pos_amount_unsettled', '&gt;', 0)
-        ]</field>
-        <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">
-                No unpaid invoices found
-            </p>
-            <p>
-                All unpaid invoices will appear here.
-            </p>
-        </field>
-    </record>
-
     <record id="action_all_debt_order_invoices" model="ir.actions.act_window">
         <field name="name">Debt Order Invoices</field>
         <field name="res_model">pos.order</field>
@@ -73,9 +54,6 @@
 
     <!-- Menu con 1: Debt Orders -->
     <menuitem id="menu_settle_orders" name="Settle Orders" parent="menu_order_debt" action="action_all_debt_orders" sequence="10" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
-
-    <!-- Menu con 3: Debt Order Invoices -->
-    <menuitem id="menu_settle_invoices" name="Settle Invoices" parent="menu_order_debt" action="action_all_debt_invoices" sequence="20" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
 
     <!-- Menu con 2: Debt Invoices -->
     <menuitem id="menu_settle_order_invoices" name="Settle Order Invoices" parent="menu_order_debt" action="action_all_debt_order_invoices" sequence="30" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
