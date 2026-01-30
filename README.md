@@ -15,13 +15,13 @@ Instead of requiring cashiers to handle debt payments directly within the active
 
 ## Key Features
 
-* ✅ **Backend Debt Settlement:** Settle customer debts directly from the POS backend views (Form view), without opening a POS Session.
-* ✅ **Dedicated Debt Menus:** Adds a new "Order Debt" menu in Point of Sale with two distinct workflows:
+* **Backend Debt Settlement:** Settle customer debts directly from the POS backend views (Form view), without opening a POS Session.
+* **Dedicated Debt Menus:** Adds a new "Order Debt" menu in Point of Sale with two distinct workflows:
     * **Settle Orders:** For standard POS orders with outstanding balances.
     * **Settle Order Invoices:** For POS orders that have been invoiced but remain unpaid.
-* ✅ **Partial Payment Support:** Allows registering partial payments against a debt order. The system tracks the remaining due amount automatically.
-* ✅ **Smart Payment Wizard:** A user-friendly pop-up dialog to select the payment journal, enter the amount, and confirm payment.
-* ✅ **Access Control / Separation of Duties:**
+* **Partial Payment Support:** Allows registering partial payments against a debt order. The system tracks the remaining due amount automatically.
+* **Smart Payment Wizard:** A user-friendly pop-up dialog to select the payment journal, enter the amount, and confirm payment.
+* **Access Control / Separation of Duties:**
     * **Cashiers:** Can sell items on credit (create debt).
     * **POS Managers:** Have exclusive access to the Debt Management menus to view and settle debts.
 
