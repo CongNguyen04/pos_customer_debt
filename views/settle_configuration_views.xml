@@ -1,0 +1,239 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+
+    <!-- List View -->
+    <record id="settle_configuration_view_list" model="ir.ui.view">
+        <field name="name">settle.configuration.view.list</field>
+        <field name="model">settle.configuration</field>
+        <field name="arch" type="xml">
+            <list string='Cấu hình đóng mở phiên' default_order="create_date desc">
+                <field name="name"/>
+                <field name="pos_config_id"/>
+                <field name="action_type" 
+                       decoration-info="action_type == 'open_session'"
+                       decoration-warning="action_type == 'close_session'"
+                       decoration-success="action_type == 'close_and_open'"
+                       widget="badge"/>
+                <field name="backup_frequency"/>
+                <field name="state" 
+                       decoration-success="state == 'active'"
+                       decoration-warning="state == 'paused'"
+                       decoration-muted="state == 'draft'"
+                       widget="badge"/>
+                <field name="next_backup_date"/>
+                <field name="last_run_status"
+                       decoration-success="last_run_status == 'success'"
+                       decoration-danger="last_run_status == 'failed'"
+                       widget="badge"
+                       optional="show"/>
+                <field name="success_rate" widget="progressbar" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form View -->
+    <record id="settle_configuration_view_form" model="ir.ui.view">
+        <field name="name">settle.configuration.view.form</field>
+        <field name="model">settle.configuration</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <!-- Draft state buttons -->
+                    <button name="action_create_schedule" 
+                            string="Tạo lịch trình" 
+                            type="object" 
+                            class="oe_highlight" 
+                            invisible="cron_id or state != 'draft'"
+                            help="Tạo lịch trình tự động"/>
+
+                    <!-- Active state buttons -->
+                    <button name="action_update_schedule" 
+                            string="Cập nhật lịch trình" 
+                            type="object" 
+                            invisible="not cron_id or state != 'active'"
+                            help="Cập nhật thời gian lịch trình"/>
+                    
+                    <button name="action_run_now" 
+                            string="Chạy ngay" 
+                            type="object" 
+                            invisible="not cron_id"
+                            help="Thực thi tác vụ ngay lập tức"/>
+                    
+                    <button name="action_pause_schedule" 
+                            string="Tạm dừng" 
+                            type="object" 
+                            invisible="not cron_id or state != 'active'"
+                            confirm="Bạn có chắc muốn tạm dừng lịch trình?"/>
+
+                    <!-- Paused state buttons -->
+                    <button name="action_resume_schedule" 
+                            string="Tiếp tục" 
+                            type="object" 
+                            class="oe_highlight"
+                            invisible="state != 'paused'"/>
+
+                    <!-- Delete button -->
+                    <button name="action_delete_schedule" 
+                            string="Xóa lịch trình" 
+                            type="object" 
+                            invisible="not cron_id"
+                            confirm="Bạn có chắc muốn xóa lịch trình tự động?"/>
+                    
+                    <field name="state" widget="statusbar" statusbar_visible="draft,active,paused"/>
+                </header>
+
+                <sheet>
+                    <!-- Button Box -->
+                    <div class="oe_button_box" name="button_box">
+                        <button class="oe_stat_button" 
+                                type="action" 
+                                icon="fa-clock-o"
+                                invisible="not cron_id">
+                            <div class="o_stat_info">
+                                <field name="next_backup_date" widget="date"/>
+                                <span class="o_stat_text">Lần chạy tiếp theo</span>
+                            </div>
+                        </button>
+                        
+                        <button class="oe_stat_button" 
+                                type="object" 
+                                icon="fa-check-circle"
+                                invisible="total_executions == 0">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_value">
+                                    <field name="success_count" widget="integer"/>/<field name="total_executions" widget="integer"/>
+                                </span>
+                                <span class="o_stat_text">Thành công</span>
+                            </div>
+                        </button>
+                        
+                        <button class="oe_stat_button" 
+                                type="object" 
+                                icon="fa-percent"
+                                invisible="total_executions == 0">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_value">
+                                    <field name="success_rate" widget="percentage"/>
+                                </span>
+                                <span class="o_stat_text">Tỷ lệ thành công</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Alert for last error -->
+                    <div class="alert alert-danger" role="alert" invisible="last_run_status != 'failed' or not last_error_message">
+                        <strong>Lỗi lần chạy cuối:</strong>
+                        <field name="last_error_message" readonly="1"/>
+                    </div>
+
+                    <group>
+                        <group string="Thông tin cơ bản">
+                            <field name="name" placeholder="VD: Đóng ca tối hàng ngày"/>
+                            <field name="active" widget="boolean_toggle"/>
+                            <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
+                            <field name="pos_config_id" 
+                                   options="{'no_create': False}" 
+                                   domain="[('is_pos_payemt_settle', '=', True), ('company_id', '=', company_id)]"/>
+                        </group>
+
+                        <group string="Cấu hình hành động">
+                            <field name="action_type" widget="radio"/>
+                            <field name="user_id" 
+                                   invisible="action_type == 'close_session'"
+                                   required="action_type in ['open_session', 'close_and_open']"
+                                   domain="[('company_id', '=', company_id)]"/>
+                            <field name="delay_between_actions" 
+                                   invisible="action_type != 'close_and_open'"
+                                   required="action_type == 'close_and_open'"
+                                   widget="integer"/>
+                        </group>
+                    </group>
+
+                    <group>
+                        <group string="Cấu hình thời gian">
+                            <field name="backup_frequency" widget="radio"/>
+                            <label for="backup_hour" string="Thời gian thực thi" invisible="backup_frequency == 'hourly'"/>
+                            <div invisible="backup_frequency == 'hourly'">
+                                <field name="backup_hour" class="oe_inline" widget="integer"/> giờ
+                                <field name="backup_minute" class="oe_inline" widget="integer"/> phút
+                            </div>
+                            <field name="backup_hour" 
+                                   string="Chu kỳ (giờ)"
+                                   invisible="backup_frequency != 'hourly'"
+                                   help="Số giờ giữa các lần chạy"/>
+                            <field name="backup_minute" 
+                                   string="Chu kỳ (phút)"
+                                   invisible="backup_frequency != 'hourly'"
+                                   help="Số phút giữa các lần chạy (nếu giờ = 0)"/>
+                            <field name="backup_weekday" 
+                                   invisible="backup_frequency != 'weekly'" 
+                                   required="backup_frequency == 'weekly'"
+                                   widget="radio"/>
+                            <field name="backup_day_of_month" 
+                                   invisible="backup_frequency != 'monthly'" 
+                                   required="backup_frequency == 'monthly'"
+                                   widget="integer"/>
+                        </group>
+
+                        <group string="Tùy chọn nâng cao">
+                            <field name="auto_validate_session"
+                                   invisible="action_type == 'open_session'"
+                                   widget="boolean_toggle"/>
+                            <field name="check_orders_before_close"
+                                   invisible="action_type == 'open_session'"
+                                   widget="boolean_toggle"/>
+                            <field name="skip_if_no_session"
+                                   invisible="action_type == 'open_session'"
+                                   widget="boolean_toggle"/>
+                            <field name="skip_if_session_exists"
+                                   invisible="action_type == 'close_session'"
+                                   widget="boolean_toggle"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Thông báo" name="notification">
+                            <group>
+                                <group>
+                                    <field name="notify_on_success" widget="boolean_toggle"/>
+                                    <field name="notify_on_error" widget="boolean_toggle"/>
+                                </group>
+                                <group>
+                                    <field name="notify_user_ids" 
+                                           widget="many2many_tags"
+                                           options="{'color_field': 'color'}"
+                                           domain="[('company_id', '=', company_id)]"
+                                           invisible="not notify_on_success and not notify_on_error"/>
+                                </group>
+                            </group>
+                        </page>
+
+                        <page string="Thống kê" name="statistics" invisible="total_executions == 0">
+                            <group>
+                                <group string="Lịch sử thực thi">
+                                    <field name="last_run_date" readonly="1"/>
+                                    <field name="last_run_status" readonly="1" widget="badge"/>
+                                    <field name="total_executions" readonly="1"/>
+                                </group>
+                                <group string="Kết quả">
+                                    <field name="success_count" readonly="1"/>
+                                    <field name="failed_count" readonly="1"/>
+                                    <field name="success_rate" readonly="1" widget="progressbar"/>
+                                </group>
+                            </group>
+                        </page>
+
+                        <page string="Thông tin kỹ thuật" name="technical" groups="base.group_no_one">
+                            <group>
+                                <field name="cron_id" readonly="1"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                
+                <chatter/>
+            </form>
+        </field>
+    </record>
+</odoo>

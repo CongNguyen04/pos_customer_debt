@@ -1,7 +1,35 @@
 from odoo import _, api, fields, models
+import logging
+
+_logger = logging.getLogger(__name__)
 
 
 class PosConfig(models.Model):
     _inherit = "pos.config"
 
     is_enabled_debt_backend = fields.Boolean(string="Enabled debt backend", index=True)
+    is_pos_payemt_settle = fields.Boolean(string="POS Payment Settle", index=True)
+
+    # @api.model
+    # def web_search_read(
+    #     self,
+    #     domain=None,
+    #     specification=None,
+    #     offset=0,
+    #     limit=None,
+    #     order=None,
+    #     count_limit=None,
+    # ):
+
+    #     domain = fields.Domain.AND(
+    #         [domain or [], [("is_pos_payemt_settle", "=", False)]]
+    #     )
+
+    #     return super().web_search_read(
+    #         domain=domain,
+    #         specification=specification,
+    #         offset=offset,
+    #         limit=limit,
+    #         order=order,
+    #         count_limit=count_limit,
+    #     )

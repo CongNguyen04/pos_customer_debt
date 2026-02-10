@@ -10,6 +10,13 @@
                     <field name="is_enabled_debt_backend"/>
                 </setting>
             </xpath>
+            <xpath expr="//sheet/div[2]" position="after">
+                <div class="row mt16 o_settings_container">
+                    <setting>
+                        <field name="is_pos_payemt_settle"/>
+                    </setting>
+                </div>
+            </xpath>
         </field>
     </record>
 </odoo>

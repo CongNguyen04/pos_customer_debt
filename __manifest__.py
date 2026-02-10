@@ -31,16 +31,18 @@ to synchronize customer debt with Odoo Accounting modules.
         "point_of_sale",
         "pos_settle_due",
         "contacts",
+        "mail"
     ],
     "data": [
         "security/ir.model.access.csv",
-        "views/pos_settle_debt_menu.xml",
-        "views/pos_settle_debt_order_view.xml",
-        "views/pos_settle_debt_order_invoice_view.xml",
-        "views/pos_order_view.xml",
-        "views/res_config_setting_view.xml",
         "views/pos_config_view.xml",
-        "wizard/pos_settle_debt_wiard.xml",
+        "views/pos_order_view.xml",
+        "views/pos_settle_debt_menu.xml",
+        "views/pos_settle_debt_order_invoice_view.xml",
+        "views/pos_settle_debt_order_view.xml",
+        "views/res_config_setting_view.xml",
+        "views/settle_configuration_views.xml",
+        "wizard/pos_settle_debt_wiard.xml"
     ],
     "assets": {
         "point_of_sale._assets_pos": [

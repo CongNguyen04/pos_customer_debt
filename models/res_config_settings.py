@@ -14,6 +14,13 @@ class ResConfigSettings(models.TransientModel):
         help="Enabled debt in Backend",
         index=True,
     )
+    
+    is_pos_payemt_settle = fields.Boolean(
+        related="pos_config_id.is_pos_payemt_settle",
+        readonly=False,
+        string="POS Payment Settle",
+        index=True,
+    )
 
     def set_values(self):
         res = super().set_values()

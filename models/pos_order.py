@@ -24,9 +24,9 @@ class PosOrder(models.Model):
     )
     name_invoice = fields.Char(related='account_move.name',readonly=False, string="Number")
     invoice_date_due = fields.Date(related='account_move.invoice_date_due',readonly=False, string='Due date')
-    amount_total_invoice = fields.Monetary(related='account_move.amount_total',readonly=False, string='Total')
+    amount_total_invoice = fields.Monetary(related='account_move.amount_total',readonly=False, string='Amount total invoice')
     pos_amount_unsettled_invoice = fields.Monetary(related='account_move.pos_amount_unsettled',readonly=False, string='Due')
-    customer_due_total = fields.Monetary(string="Due", compute="_compute_customer_due_total", store=True, currency_field="currency_id", tracking=True)
+    customer_due_total = fields.Monetary(string="Total due customer", compute="_compute_customer_due_total", store=True, currency_field="currency_id", tracking=True)
 
     @api.depends(
         "account_move",
