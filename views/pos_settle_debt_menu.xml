@@ -64,6 +64,22 @@
         </field>
     </record>
 
+    <!-- Action -->
+    <record id="action_history_settle" model="ir.actions.act_window">
+        <field name="name">Lịch sử Settle</field>
+        <field name="res_model">settle.action.history</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_filter_today': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Chưa có lịch sử thực thi
+            </p>
+            <p>
+                Lịch sử sẽ được tạo tự động mỗi khi cron job chạy
+            </p>
+        </field>
+    </record>
+
     <!-- Menu cha: Order Debt (cùng cấp với Orders, Products) -->
     <menuitem id="menu_order_debt" name="Order Debt" parent="point_of_sale.menu_point_root" sequence="90" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
 
@@ -75,5 +91,8 @@
     
     <!-- Menu con 3: Setting configuration-->
     <menuitem id="menu_config_settle" name="Configuration Settle Debt" parent="menu_order_debt" action="action_configuration_settle" sequence="40" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
+
+    <!-- Menu con 4: History settle-->
+    <menuitem id="menu_history_settle" name="History Settle Debt" parent="menu_order_debt" action="action_history_settle" sequence="50" groups="point_of_sale.group_pos_user,point_of_sale.group_pos_manager" />
 
 </odoo>

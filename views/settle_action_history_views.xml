@@ -1,0 +1,118 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+    <!-- Tree View -->
+    <record id="settle_action_history_view_list" model="ir.ui.view">
+        <field name="name">settle.action.history.view.list</field>
+        <field name="model">settle.action.history</field>
+        <field name="arch" type="xml">
+            <list string="Lịch sử thực thi" default_order="execution_date desc" create="false">
+                <field name="execution_date"/>
+                <field name="config_id"/>
+                <field name="pos_config_id"/>
+                <field name="action_type" 
+                       decoration-info="action_type == 'open_session'"
+                       decoration-warning="action_type == 'close_session'"
+                       decoration-success="action_type == 'close_and_open'"
+                       widget="badge"/>
+                <field name="status" 
+                       decoration-success="status == 'success'"
+                       decoration-warning="status == 'partial'"
+                       decoration-danger="status == 'failed'"
+                       widget="badge"/>
+                <field name="closed_session_name" optional="show"/>
+                <field name="opened_session_name" optional="show"/>
+                <field name="orders_count" optional="hide" sum="Tổng đơn"/>
+                <field name="total_amount" optional="hide" sum="Tổng tiền"/>
+                <field name="duration_seconds" optional="hide" widget="float_time"/>
+                <field name="execution_mode" optional="show" widget="badge"/>
+                <field name="executed_by" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form View -->
+    <record id="settle_action_history_view_form" model="ir.ui.view">
+        <field name="name">settle.action.history.view.form</field>
+        <field name="model">settle.action.history</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết lịch sử" create="false" edit="false">
+                <header>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_closed_session" 
+                                type="object" 
+                                class="oe_stat_button" 
+                                icon="fa-times-circle"
+                                invisible="not closed_session_id">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_text">Phiên đã đóng</span>
+                            </div>
+                        </button>
+                        
+                        <button name="action_view_opened_session" 
+                                type="object" 
+                                class="oe_stat_button" 
+                                icon="fa-check-circle"
+                                invisible="not opened_session_id">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_text">Phiên đã mở</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Error Alert -->
+                    <div class="alert alert-danger" role="alert" invisible="status != 'failed' or not error_message">
+                        <strong>Lỗi:</strong>
+                        <field name="error_message" readonly="1"/>
+                    </div>
+
+                    <group>
+                        <group string="Thông tin chung">
+                            <field name="config_id"/>
+                            <field name="pos_config_id"/>
+                            <field name="action_type"/>
+                            <field name="execution_date"/>
+                            <field name="execution_mode"/>
+                            <field name="executed_by"/>
+                            <field name="duration_seconds" widget="float_time"/>
+                        </group>
+
+                        <group string="Kết quả">
+                            <field name="status"/>
+                            <field name="close_success" invisible="action_type == 'open_session'"/>
+                            <field name="open_success" invisible="action_type == 'close_session'"/>
+                            <field name="orders_count" invisible="not orders_count"/>
+                            <field name="total_amount" invisible="not total_amount"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Phiên đã đóng" name="closed_session" invisible="action_type == 'open_session'">
+                            <group>
+                                <field name="closed_session_id"/>
+                                <field name="closed_session_name"/>
+                                <field name="close_error" invisible="not close_error"/>
+                            </group>
+                        </page>
+
+                        <page string="Phiên đã mở" name="opened_session" invisible="action_type == 'close_session'">
+                            <group>
+                                <field name="opened_session_id"/>
+                                <field name="opened_session_name"/>
+                                <field name="open_error" invisible="not open_error"/>
+                            </group>
+                        </page>
+
+                        <page string="Ghi chú" name="notes" invisible="not notes">
+                            <field name="notes" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+</odoo>

@@ -42,6 +42,7 @@ to synchronize customer debt with Odoo Accounting modules.
         "views/pos_settle_debt_order_view.xml",
         "views/res_config_setting_view.xml",
         "views/settle_configuration_views.xml",
+        "views/settle_action_history_views.xml",
         "wizard/pos_settle_debt_wiard.xml"
     ],
     "assets": {

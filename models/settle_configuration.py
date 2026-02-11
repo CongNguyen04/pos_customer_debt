@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import calendar
 import logging
 import pytz
+import threading
 
 _logger = logging.getLogger(__name__)
 
@@ -207,7 +208,34 @@ class SettleConfiguration(models.Model):
         default=lambda self: self.env.company,
         required=True,
     )
-    
+    history_ids = fields.One2many(
+        'settle.action.history',
+        'config_id',
+        string='Lịch sử thực thi',
+        readonly=True
+    )
+
+    history_count = fields.Integer(
+        'Số lần trong lịch sử',
+        compute='_compute_history_count'
+    )
+    @api.depends('history_ids')
+    def _compute_history_count(self):
+        for record in self:
+            record.history_count = len(record.history_ids)
+
+    def action_view_history(self):
+        """Xem lịch sử thực thi"""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Lịch sử thực thi'),
+            'res_model': 'settle.action.history',
+            'view_mode': 'tree,form',
+            'domain': [('config_id', '=', self.id)],
+            'context': {'default_config_id': self.id},
+        }
+
     # Computed Fields
     @api.depends('success_count', 'total_executions')
     def _compute_success_rate(self):
@@ -407,26 +435,96 @@ class SettleConfiguration(models.Model):
             }
 
     def _execute_settle_action(self):
-        """Method được gọi bởi cron job"""
+        """Method được gọi bởi cron job - CẬP NHẬT"""
         self.ensure_one()
+        
+        start_time = fields.Datetime.now()
+        history_vals = {
+            'config_id': self.id,
+            'action_type': self.action_type,
+            'execution_date': start_time,
+            'execution_mode': 'auto',
+            'executed_by': self.env.user.id,
+        }
         
         try:
             _logger.info(f'Bắt đầu thực thi settle action cho config: {self.name}')
             
             if self.action_type == 'close_session':
-                self._close_pos_session()
-            elif self.action_type == 'open_session':
-                self._open_pos_session()
-            elif self.action_type == 'close_and_open':
                 result = self._close_pos_session()
-                if result and result.get('state','') == 'not_open_session':
-                    self._open_pos_session()
-                else:
-                    if self.delay_between_actions > 0:
-                        self._schedule_delayed_open()
-                    else:
-                        self._open_pos_session()
+                history_vals.update({
+                    'closed_session_id': result.get('session_id'),
+                    'closed_session_name': result.get('session_name'),
+                    'close_success': result.get('success', False),
+                    'close_error': result.get('error'),
+                    'orders_count': result.get('orders_count', 0),
+                    'total_amount': result.get('total_amount', 0),
+                })
                 
+            elif self.action_type == 'open_session':
+                result = self._open_pos_session()
+                history_vals.update({
+                    'opened_session_id': result.get('session_id'),
+                    'opened_session_name': result.get('session_name'),
+                    'open_success': result.get('success', False),
+                    'open_error': result.get('error'),
+                })
+                
+            elif self.action_type == 'close_and_open':
+                close_result = self._close_pos_session()
+                history_vals.update({
+                    'closed_session_id': close_result.get('session_id'),
+                    'closed_session_name': close_result.get('session_name'),
+                    'close_success': close_result.get('success', False),
+                    'close_error': close_result.get('error'),
+                    'orders_count': close_result.get('orders_count', 0),
+                    'total_amount': close_result.get('total_amount', 0),
+                })
+                
+                if close_result.get('success'):
+                    if self.delay_between_actions > 0:
+                        self._schedule_delayed_open_thread()
+                        history_vals['notes'] = f'Đã lên lịch mở phiên sau {self.delay_between_actions} phút'
+                    else:
+                        open_result = self._open_pos_session()
+                        history_vals.update({
+                            'opened_session_id': open_result.get('session_id'),
+                            'opened_session_name': open_result.get('session_name'),
+                            'open_success': open_result.get('success', False),
+                            'open_error': open_result.get('error'),
+                        })
+                else:
+                    state_session = close_result.get('state_session',False)
+                    if state_session:
+                        open_result = self._open_pos_session()
+                        history_vals.update({
+                            'opened_session_id': open_result.get('session_id'),
+                            'opened_session_name': open_result.get('session_name'),
+                            'open_success': open_result.get('success', False),
+                            'open_error': open_result.get('error'),
+                        })
+            
+            # Tính toán thời gian thực thi
+            end_time = fields.Datetime.now()
+            duration = (end_time - start_time).total_seconds()
+            history_vals['duration_seconds'] = duration
+            
+            # Xác định status
+            if self.action_type == 'close_and_open':
+                if history_vals.get('close_success') and history_vals.get('open_success'):
+                    history_vals['status'] = 'success'
+                elif history_vals.get('close_success') or history_vals.get('open_success'):
+                    history_vals['status'] = 'partial'
+                else:
+                    history_vals['status'] = 'failed'
+            else:
+                close_ok = history_vals.get('close_success', False)
+                open_ok = history_vals.get('open_success', False)
+                history_vals['status'] = 'success' if (close_ok or open_ok) else 'failed'
+            
+            # Tạo history record
+            self.env['settle.action.history'].create(history_vals)
+            
             self.write({
                 'last_run_date': fields.Datetime.now(),
                 'last_run_status': 'success',
@@ -448,6 +546,17 @@ class SettleConfiguration(models.Model):
         except Exception as e:
             error_msg = str(e)
             _logger.error(f'Lỗi khi thực thi settle action: {error_msg}', exc_info=True)
+            
+            # Tính duration ngay cả khi lỗi
+            end_time = fields.Datetime.now()
+            duration = (end_time - start_time).total_seconds()
+            
+            history_vals.update({
+                'status': 'failed',
+                'error_message': error_msg,
+                'duration_seconds': duration,
+            })
+            self.env['settle.action.history'].create(history_vals)
             
             self.write({
                 'last_run_date': fields.Datetime.now(),
@@ -473,8 +582,18 @@ class SettleConfiguration(models.Model):
             raise
 
     def _close_pos_session(self):
-        """Đóng phiên POS"""
+        """Đóng phiên POS - CẬP NHẬT để trả về dict"""
         self.ensure_one()
+        
+        result = {
+            'success': False,
+            'session_id': False,
+            'session_name': False,
+            'orders_count': 0,
+            'total_amount': 0,
+            'error': False,
+            'state_session': ''
+        }
         
         open_sessions = self.env['pos.session'].search([
             ('config_id', '=', self.pos_config_id.id),
@@ -484,72 +603,88 @@ class SettleConfiguration(models.Model):
         if not open_sessions:
             msg = f'Không tìm thấy phiên mở cho POS: {self.pos_config_id.name}'
             _logger.warning(msg)
+            result['state_session'] = 'not_open_session'
             if not self.skip_if_no_session:
+                result['error'] = msg
                 raise UserError(_(msg))
-            return {'state': 'not_open_session'}
+            return result
         
-        for session in open_sessions:
-            try:
-                if self.check_orders_before_close:
-                    draft_orders = self.env['pos.order'].search([
-                        ('session_id', '=', session.id),
-                        ('state', 'in', ['draft', 'paid']),
-                    ])
-                    if draft_orders:
-                        _logger.warning(
-                            f'Phiên {session.name} có {len(draft_orders)} đơn hàng chưa hoàn thành'
-                        )
-                        if not self.auto_validate_session:
-                            raise UserError(
-                                _('Phiên %s có %d đơn hàng chưa hoàn thành. '
-                                'Vui lòng hoàn thành các đơn hàng trước khi đóng phiên.') 
-                                % (session.name, len(draft_orders))
-                            )
-                
-                session.update_closing_control_state_session(notes='Auto close by scheduled task')
-                
-                if session.config_id.cash_control:
-                    cash_payment_method = session.payment_method_ids.filtered(
-                        lambda pm: pm.is_cash_count
+        session = open_sessions[0]
+        result['session_id'] = session.id
+        result['session_name'] = session.name
+        
+        try:
+            # Lấy thống kê
+            result['orders_count'] = len(session.order_ids)
+            result['total_amount'] = sum(session.order_ids.mapped('amount_total'))
+            
+            # Đóng phiên (giữ nguyên logic cũ)
+            if self.check_orders_before_close:
+                draft_orders = self.env['pos.order'].search([
+                    ('session_id', '=', session.id),
+                    ('state', 'in', ['draft', 'paid']),
+                ])
+                if draft_orders:
+                    _logger.warning(
+                        f'Phiên {session.name} có {len(draft_orders)} đơn hàng chưa hoàn thành'
                     )
-                    if cash_payment_method:
-                        expected_amount = sum(
-                            session.statement_ids.filtered(
-                                lambda s: s.journal_id.id == cash_payment_method.journal_id.id
-                            ).mapped('balance_end_real')
+                    if not self.auto_validate_session:
+                        error_msg = _('Phiên %s có %d đơn hàng chưa hoàn thành.') % (
+                            session.name, len(draft_orders)
                         )
-                        
-                        session.post_closing_cash_details(counted_cash=expected_amount)
-                
-                bank_payment_method_diff_pairs = []
-                for pm in session.payment_method_ids.filtered(lambda p: p.type == 'bank'):
-                    bank_payment_method_diff_pairs.append([pm.id, 0.0])
-                
-                result = session.close_session_from_ui(
-                    bank_payment_method_diff_pairs
+                        result['error'] = error_msg
+                        raise UserError(error_msg)
+            
+            session.update_closing_control_state_session(notes='Auto close by scheduled task')
+            
+            if session.config_id.cash_control:
+                cash_payment_method = session.payment_method_ids.filtered(
+                    lambda pm: pm.is_cash_count
                 )
-                
-                if not result.get('successful', True):
-                    raise UserError(
-                        _('Không thể đóng phiên: %s') % result.get('message', 'Unknown error')
+                if cash_payment_method:
+                    expected_amount = sum(
+                        session.statement_ids.filtered(
+                            lambda s: s.journal_id.id == cash_payment_method.journal_id.id
+                        ).mapped('balance_end_real')
                     )
-                
-                if self.auto_validate_session:
-                    if session.state == 'closing_control':
-                        session.action_pos_session_validate()
-                
-                _logger.info(f'Đã đóng phiên POS: {session.name}')
-                
-            except Exception as e:
-                error_msg = str(e)
-                _logger.error(f'Lỗi khi đóng phiên {session.name}: {error_msg}', exc_info=True)
-                raise UserError(
-                    _('Lỗi khi đóng phiên %s: %s') % (session.name, error_msg)
-                )
+                    session.post_closing_cash_details(counted_cash=expected_amount)
+            
+            bank_payment_method_diff_pairs = []
+            for pm in session.payment_method_ids.filtered(lambda p: p.type == 'bank'):
+                bank_payment_method_diff_pairs.append([pm.id, 0.0])
+            
+            close_result = session.close_session_from_ui(bank_payment_method_diff_pairs)
+            
+            if not close_result.get('successful', True):
+                error_msg = _('Không thể đóng phiên: %s') % close_result.get('message', 'Unknown error')
+                result['error'] = error_msg
+                raise UserError(error_msg)
+            
+            if self.auto_validate_session:
+                if session.state == 'closing_control':
+                    session.action_pos_session_validate()
+            
+            result['success'] = True
+            _logger.info(f'Đã đóng phiên POS: {session.name}')
+            
+        except Exception as e:
+            error_msg = str(e)
+            result['error'] = error_msg
+            _logger.error(f'Lỗi khi đóng phiên {session.name}: {error_msg}', exc_info=True)
+            raise UserError(_('Lỗi khi đóng phiên %s: %s') % (session.name, error_msg))
+        
+        return result
 
     def _open_pos_session(self):
-        """Mở phiên POS mới"""
+        """Mở phiên POS mới - CẬP NHẬT để trả về dict"""
         self.ensure_one()
+        
+        result = {
+            'success': False,
+            'session_id': False,
+            'session_name': False,
+            'error': False,
+        }
         
         existing_session = self.env['pos.session'].search([
             ('config_id', '=', self.pos_config_id.id),
@@ -560,51 +695,109 @@ class SettleConfiguration(models.Model):
             msg = f'Đã có phiên đang mở: {existing_session.name}'
             _logger.warning(msg)
             if not self.skip_if_session_exists:
+                result['error'] = msg
                 raise UserError(_(msg))
+            
             if existing_session.state == 'opening_control':
                 existing_session.set_opening_control(0, 'Open session cron job')
-                _logger.info(f'Đã mở phiên POS mới: {existing_session.name}')
-            return existing_session
+                _logger.info(f'Đã mở phiên POS: {existing_session.name}')
+            
+            result.update({
+                'success': True,
+                'session_id': existing_session.id,
+                'session_name': existing_session.name,
+            })
+            return result
         
-        session = self.env['pos.session'].create({
-            'config_id': self.pos_config_id.id,
-            'user_id': self.user_id.id,
-        })
-        
-        session.action_pos_session_open()
-        session.set_opening_control(0,'Open session cron job')
-        _logger.info(f'Đã mở phiên POS mới: {session.name}')
-        return session
-
-    def _schedule_delayed_open(self):
-        """Lên lịch mở phiên sau một khoảng delay"""
-        self.ensure_one()
-        
-        next_run = fields.Datetime.now() + timedelta(minutes=self.delay_between_actions)
-        
-        # Tìm delayed cron đã tồn tại cho config này
-        delayed_cron = self.env['ir.cron'].sudo().search([
-            ('name', '=', f'Delayed Open Session: {self.name}'),
-            ('model_id', '=', self.env.ref('pos_customer_debt.model_settle_configuration').id),
-        ], limit=1)
-        
-        if delayed_cron:
-            _logger.info(f'Đã cập nhật delayed cron (ID: {delayed_cron.id}) - chạy lúc: {next_run}')
-        else:
-            # Tạo mới nếu chưa có
-            delayed_cron = self.env['ir.cron'].sudo().create({
-                'name': f'Delayed Open Session: {self.name}',
-                'model_id': self.env.ref('pos_customer_debt.model_settle_configuration').id,
-                'state': 'code',
-                'code': f'model.browse({self.id})._open_pos_session()',
-                'interval_number': self.delay_between_actions,
-                'interval_type': 'minutes',
-                'active': True,
-                'nextcall': next_run,
+        try:
+            session = self.env['pos.session'].create({
+                'config_id': self.pos_config_id.id,
                 'user_id': self.user_id.id,
             })
-            _logger.info(f'Đã tạo delayed cron mới (ID: {delayed_cron.id}) - chạy lúc: {next_run}')
+            
+            session.action_pos_session_open()
+            session.set_opening_control(0, 'Open session cron job')
+            
+            result.update({
+                'success': True,
+                'session_id': session.id,
+                'session_name': session.name,
+            })
+            _logger.info(f'Đã mở phiên POS mới: {session.name}')
+            
+        except Exception as e:
+            error_msg = str(e)
+            result['error'] = error_msg
+            _logger.error(f'Lỗi khi mở phiên: {error_msg}', exc_info=True)
+            raise UserError(_('Lỗi khi mở phiên: %s') % error_msg)
+        
+        return result
     
+    def _schedule_delayed_open_thread(self):
+        """Delay rồi mở phiên bằng threading"""
+        self.ensure_one()
+        
+        config_id = self.id
+        delay_seconds = self.delay_between_actions * 60
+        db_name = self.env.cr.dbname
+        uid = self.env.uid
+        
+        def delayed_open():
+            """Function chạy trong thread riêng"""
+            import time
+            time.sleep(delay_seconds)
+            
+            # Tạo registry và cursor mới
+            try:
+                with self.env.registry.cursor() as new_cr:
+                    new_env = api.Environment(new_cr, uid, {})
+                    config = new_env['settle.configuration'].browse(config_id)
+                    
+                    try:
+                        _logger.info(f'Bắt đầu delayed open session cho config: {config.name}')
+                        result = config._open_pos_session()
+                        
+                        # Tạo history cho delayed open
+                        new_env['settle.action.history'].create({
+                            'config_id': config_id,
+                            'action_type': 'open_session',
+                            'execution_date': fields.Datetime.now(),
+                            'execution_mode': 'auto',
+                            'executed_by': uid,
+                            'opened_session_id': result.get('session_id'),
+                            'opened_session_name': result.get('session_name'),
+                            'open_success': result.get('success', False),
+                            'open_error': result.get('error'),
+                            'status': 'success' if result.get('success') else 'failed',
+                            'notes': f'Delayed open after {delay_seconds/60} minutes',
+                        })
+                        _logger.info(f'Delayed open session thành công: {result.get("session_name")}')
+                        
+                    except Exception as e:
+                        _logger.error(f'Lỗi delayed open session: {e}', exc_info=True)
+                        # Ghi lại lỗi vào history
+                        new_env['settle.action.history'].create({
+                            'config_id': config_id,
+                            'action_type': 'open_session',
+                            'execution_date': fields.Datetime.now(),
+                            'execution_mode': 'auto',
+                            'executed_by': uid,
+                            'open_success': False,
+                            'open_error': str(e),
+                            'status': 'failed',
+                            'error_message': str(e),
+                            'notes': f'Delayed open after {delay_seconds/60} minutes',
+                        })
+                        
+            except Exception as e:
+                _logger.error(f'Lỗi nghiêm trọng trong delayed open thread: {e}', exc_info=True)
+        
+        # Tạo và start thread
+        thread = threading.Thread(target=delayed_open, daemon=True)
+        thread.start()
+        
+        _logger.info(f'Đã tạo thread để mở phiên sau {self.delay_between_actions} phút')
+
     def _send_notification(self, title, message, notification_type='success'):
         """Gửi thông báo cho users"""
         self.ensure_one()
