@@ -471,6 +471,7 @@ class SettleConfiguration(models.Model):
                 })
                 
             elif self.action_type == 'close_and_open':
+                is_delayed_open = False
                 close_result = self._close_pos_session()
                 history_vals.update({
                     'closed_session_id': close_result.get('session_id'),
@@ -483,6 +484,7 @@ class SettleConfiguration(models.Model):
                 
                 if close_result.get('success'):
                     if self.delay_between_actions > 0:
+                        is_delayed_open = True
                         self._schedule_delayed_open_thread()
                         history_vals['notes'] = f'Đã lên lịch mở phiên sau {self.delay_between_actions} phút'
                     else:
@@ -494,8 +496,8 @@ class SettleConfiguration(models.Model):
                             'open_error': open_result.get('error'),
                         })
                 else:
-                    state_session = close_result.get('state_session',False)
-                    if state_session:
+                    state_session = close_result.get('state_session', False)
+                    if state_session == 'not_open_session':
                         open_result = self._open_pos_session()
                         history_vals.update({
                             'opened_session_id': open_result.get('session_id'),
@@ -504,26 +506,44 @@ class SettleConfiguration(models.Model):
                             'open_error': open_result.get('error'),
                         })
             
-            # Tính toán thời gian thực thi
             end_time = fields.Datetime.now()
             duration = (end_time - start_time).total_seconds()
             history_vals['duration_seconds'] = duration
             
-            # Xác định status
             if self.action_type == 'close_and_open':
-                if history_vals.get('close_success') and history_vals.get('open_success'):
-                    history_vals['status'] = 'success'
-                elif history_vals.get('close_success') or history_vals.get('open_success'):
-                    history_vals['status'] = 'partial'
+                if is_delayed_open:
+                    # Trường hợp delayed open: chỉ dựa vào close_success
+                    if history_vals.get('close_success'):
+                        history_vals['status'] = 'success'
+                    else:
+                        history_vals['status'] = 'failed'
                 else:
-                    history_vals['status'] = 'failed'
+                    # Trường hợp immediate open hoặc close failed -> open
+                    close_ok = history_vals.get('close_success', False)
+                    open_ok = history_vals.get('open_success', False)
+                    
+                    if close_ok and open_ok:
+                        history_vals['status'] = 'success'
+                    elif close_ok or open_ok:
+                        history_vals['status'] = 'partial'
+                    else:
+                        history_vals['status'] = 'failed'
             else:
                 close_ok = history_vals.get('close_success', False)
                 open_ok = history_vals.get('open_success', False)
                 history_vals['status'] = 'success' if (close_ok or open_ok) else 'failed'
             
-            # Tạo history record
-            self.env['settle.action.history'].create(history_vals)
+            closed_session_id = history_vals.get('closed_session_id', '')
+            if closed_session_id:
+                settle_history = self.env['settle.action.history'].sudo().search([
+                    ('opened_session_id', '=', closed_session_id)
+                ])
+                if settle_history:
+                    settle_history.write(history_vals)
+                else:
+                    self.env['settle.action.history'].create(history_vals)
+            else:
+                self.env['settle.action.history'].create(history_vals)
             
             self.write({
                 'last_run_date': fields.Datetime.now(),
@@ -739,7 +759,6 @@ class SettleConfiguration(models.Model):
         
         config_id = self.id
         delay_seconds = self.delay_between_actions * 60
-        db_name = self.env.cr.dbname
         uid = self.env.uid
         
         def delayed_open():
