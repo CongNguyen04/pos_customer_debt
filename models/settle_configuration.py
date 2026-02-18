@@ -7,6 +7,7 @@ import calendar
 import logging
 import pytz
 import threading
+import time
 
 _logger = logging.getLogger(__name__)
 
@@ -286,15 +287,6 @@ class SettleConfiguration(models.Model):
                         _("Đã có một cấu hình đang hoạt động cho POS '%s'. "
                           "Vui lòng tạm dừng hoặc xóa cấu hình cũ trước.") % record.pos_config_id.name
                     )
-
-    @api.onchange('delay_between_actions')
-    def onchange_delay_between_actions(self):
-        if self.delay_between_actions == 0 or not self.delay_between_actions:
-            cron = self.env['ir.cron'].sudo().search([('name', 'ilike', 'Delayed Open Session')]) 
-            if cron.exists():
-                cron.sudo().write({
-                    'active': False
-                })
 
     def unlink(self) -> bool:
         crons_to_delete = self.mapped("cron_id").filtered(lambda c: c.exists())
@@ -756,66 +748,63 @@ class SettleConfiguration(models.Model):
     def _schedule_delayed_open_thread(self):
         """Delay rồi mở phiên bằng threading"""
         self.ensure_one()
-        
-        config_id = self.id
-        delay_seconds = self.delay_between_actions * 60
-        uid = self.env.uid
-        
-        def delayed_open():
-            """Function chạy trong thread riêng"""
-            import time
-            time.sleep(delay_seconds)
-            
-            # Tạo registry và cursor mới
-            try:
-                with self.env.registry.cursor() as new_cr:
-                    new_env = api.Environment(new_cr, uid, {})
-                    config = new_env['settle.configuration'].browse(config_id)
-                    
-                    try:
-                        _logger.info(f'Bắt đầu delayed open session cho config: {config.name}')
-                        result = config._open_pos_session()
-                        
-                        # Tạo history cho delayed open
-                        new_env['settle.action.history'].create({
-                            'config_id': config_id,
-                            'action_type': 'open_session',
-                            'execution_date': fields.Datetime.now(),
-                            'execution_mode': 'auto',
-                            'executed_by': uid,
-                            'opened_session_id': result.get('session_id'),
-                            'opened_session_name': result.get('session_name'),
-                            'open_success': result.get('success', False),
-                            'open_error': result.get('error'),
-                            'status': 'success' if result.get('success') else 'failed',
-                            'notes': f'Delayed open after {delay_seconds/60} minutes',
-                        })
-                        _logger.info(f'Delayed open session thành công: {result.get("session_name")}')
-                        
-                    except Exception as e:
-                        _logger.error(f'Lỗi delayed open session: {e}', exc_info=True)
-                        # Ghi lại lỗi vào history
-                        new_env['settle.action.history'].create({
-                            'config_id': config_id,
-                            'action_type': 'open_session',
-                            'execution_date': fields.Datetime.now(),
-                            'execution_mode': 'auto',
-                            'executed_by': uid,
-                            'open_success': False,
-                            'open_error': str(e),
-                            'status': 'failed',
-                            'error_message': str(e),
-                            'notes': f'Delayed open after {delay_seconds/60} minutes',
-                        })
-                        
-            except Exception as e:
-                _logger.error(f'Lỗi nghiêm trọng trong delayed open thread: {e}', exc_info=True)
-        
-        # Tạo và start thread
-        thread = threading.Thread(target=delayed_open, daemon=True)
+        thread = threading.Thread(target=self._delayed_open, daemon=True)
         thread.start()
         
         _logger.info(f'Đã tạo thread để mở phiên sau {self.delay_between_actions} phút')
+
+    def _delayed_open(self):
+        """Function chạy trong thread riêng"""
+        config_id = self.id
+        delay_seconds = self.delay_between_actions * 60
+        uid = self.env.uid
+
+        time.sleep(delay_seconds)
+        
+        # Tạo registry và cursor mới
+        try:
+            with self.env.registry.cursor() as new_cr:
+                new_env = api.Environment(new_cr, uid, {})
+                config = new_env['settle.configuration'].browse(config_id)
+                
+                try:
+                    _logger.info(f'Bắt đầu delayed open session cho config: {config.name}')
+                    result = config._open_pos_session()
+                    
+                    # Tạo history cho delayed open
+                    new_env['settle.action.history'].create({
+                        'config_id': config_id,
+                        'action_type': 'open_session',
+                        'execution_date': fields.Datetime.now(),
+                        'execution_mode': 'auto',
+                        'executed_by': uid,
+                        'opened_session_id': result.get('session_id'),
+                        'opened_session_name': result.get('session_name'),
+                        'open_success': result.get('success', False),
+                        'open_error': result.get('error'),
+                        'status': 'success' if result.get('success') else 'failed',
+                        'notes': f'Delayed open after {delay_seconds/60} minutes',
+                    })
+                    _logger.info(f'Delayed open session thành công: {result.get("session_name")}')
+                    
+                except Exception as e:
+                    _logger.error(f'Lỗi delayed open session: {e}', exc_info=True)
+                    # Ghi lại lỗi vào history
+                    new_env['settle.action.history'].create({
+                        'config_id': config_id,
+                        'action_type': 'open_session',
+                        'execution_date': fields.Datetime.now(),
+                        'execution_mode': 'auto',
+                        'executed_by': uid,
+                        'open_success': False,
+                        'open_error': str(e),
+                        'status': 'failed',
+                        'error_message': str(e),
+                        'notes': f'Delayed open after {delay_seconds/60} minutes',
+                    })
+                    
+        except Exception as e:
+            _logger.error(f'Lỗi nghiêm trọng trong delayed open thread: {e}', exc_info=True)
 
     def _send_notification(self, title, message, notification_type='success'):
         """Gửi thông báo cho users"""
