@@ -17,7 +17,7 @@ class SettleConfiguration(models.Model):
     _description = "Settle Configuration"
 
     name = fields.Char("Tên cấu hình", required=True, tracking=True)
-    active = fields.Boolean("Kích hoạt", default=True, tracking=True)
+    is_active = fields.Boolean("Kích hoạt", default=True, tracking=True)
     state = fields.Selection(
         [
             ('draft', 'Nháp'),
@@ -271,16 +271,16 @@ class SettleConfiguration(models.Model):
             if record.action_type == 'close_and_open' and record.delay_between_actions < 0:
                 raise ValidationError(_("Khoảng cách giữa đóng và mở phải >= 0"))
     
-    @api.constrains('pos_config_id', 'active')
+    @api.constrains('pos_config_id', 'is_active')
     def _check_unique_active_config(self):
         """Đảm bảo chỉ có 1 config active cho mỗi POS"""
         for record in self:
-            if record.active and record.state == 'active':
+            if record.is_active and record.state == 'is_active':
                 existing = self.search([
                     ('id', '!=', record.id),
                     ('pos_config_id', '=', record.pos_config_id.id),
                     ('state', '=', 'active'),
-                    ('active', '=', True),
+                    ('is_active', '=', True),
                 ])
                 if existing:
                     raise ValidationError(
@@ -339,7 +339,7 @@ class SettleConfiguration(models.Model):
                 'code': f'model.browse({record.id})._execute_settle_action()',
                 'interval_number': record._get_interval_number(),
                 'interval_type': record._get_interval_type(),
-                'active': True,
+                'is_active': True,
                 'nextcall': nextcall,
                 'user_id': record.user_id.id,
             }
@@ -387,7 +387,7 @@ class SettleConfiguration(models.Model):
         """Tạm dừng cron job"""
         for record in self:
             if record.cron_id:
-                record.cron_id.sudo().write({'active': False})
+                record.cron_id.sudo().write({'is_active': False})
                 record.write({'state': 'paused'})
                 record.message_post(body=_('Đã tạm dừng lịch trình'))
 
@@ -395,7 +395,7 @@ class SettleConfiguration(models.Model):
         """Tiếp tục cron job"""
         for record in self:
             if record.cron_id:
-                record.cron_id.sudo().write({'active': True})
+                record.cron_id.sudo().write({'is_active': True})
                 record.write({'state': 'active'})
                 record.message_post(body=_('Đã tiếp tục lịch trình'))
     
