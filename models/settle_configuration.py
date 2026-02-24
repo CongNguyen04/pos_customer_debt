@@ -387,7 +387,7 @@ class SettleConfiguration(models.Model):
         """Tạm dừng cron job"""
         for record in self:
             if record.cron_id:
-                record.cron_id.sudo().write({'is_active': False})
+                record.cron_id.sudo().write({'active': False})
                 record.write({'state': 'paused'})
                 record.message_post(body=_('Đã tạm dừng lịch trình'))
 
@@ -395,7 +395,7 @@ class SettleConfiguration(models.Model):
         """Tiếp tục cron job"""
         for record in self:
             if record.cron_id:
-                record.cron_id.sudo().write({'is_active': True})
+                record.cron_id.sudo().write({'active': True})
                 record.write({'state': 'active'})
                 record.message_post(body=_('Đã tiếp tục lịch trình'))
     
