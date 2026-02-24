@@ -5,15 +5,10 @@
         <field name="model">pos.config</field>
         <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//setting[2]" position="after">
-                <setting title="Enabled Debt Backend" help="Enabled Debt Backend in POS">
-                    <field name="is_enabled_debt_backend"/>
-                </setting>
-            </xpath>
             <xpath expr="//sheet/div[2]" position="after">
                 <div class="row mt16 o_settings_container">
                     <setting>
-                        <field name="is_pos_payemt_settle"/>
+                        <field name="is_pos_payment_settle"/>
                     </setting>
                 </div>
             </xpath>

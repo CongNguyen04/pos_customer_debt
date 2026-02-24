@@ -11,6 +11,9 @@
                         <group>
                             <field name="order_id" readonly="1"/>
                             <field name="partner_id" readonly="1"/>
+                            <field name="config_id_settle" options="{'no_create': False}" 
+                                domain="[('is_pos_payment_settle', '=', True)]"
+                            />
                             <field name="config_id" invisible="1"/>
                             <field name="available_payment_method_ids" invisible="1"/>
                         </group>
@@ -20,28 +23,23 @@
                             <field name="currency_id" invisible="1"/>
                         </group>
                     </group>
-                    
+
                     <group>
                         <group>
-                            <field name="payment_method_id" 
-                                   options="{'no_create': True, 'no_open': True}"
-                                   required="1"/>
+                            <field name="payment_method_id" options="{'no_create': True, 'no_open': True}" required="1"/>
                         </group>
                         <group>
                             <field name="payment_amount" widget="monetary" required="1"/>
                         </group>
                     </group>
-                    
+
                     <group>
                         <field name="notes" placeholder="Add notes (optional)"/>
                     </group>
                 </sheet>
                 
                 <footer>
-                    <button string="Confirm Payment" 
-                            name="action_settle_payment" 
-                            type="object" 
-                            class="btn-primary"/>
+                    <button string="Confirm Payment" name="action_settle_payment" type="object" class="btn-primary"/>
                     <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>

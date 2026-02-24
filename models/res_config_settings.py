@@ -15,8 +15,8 @@ class ResConfigSettings(models.TransientModel):
         index=True,
     )
     
-    is_pos_payemt_settle = fields.Boolean(
-        related="pos_config_id.is_pos_payemt_settle",
+    is_pos_payment_settle = fields.Boolean(
+        related="pos_config_id.is_pos_payment_settle",
         readonly=False,
         string="POS Payment Settle",
         index=True,

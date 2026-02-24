@@ -134,7 +134,7 @@
                             <field name="company_id" groups="base.group_multi_company" options="{'no_create': True}"/>
                             <field name="pos_config_id" 
                                    options="{'no_create': False}" 
-                                   domain="[('is_pos_payemt_settle', '=', True), ('company_id', '=', company_id)]"/>
+                                   domain="[('is_pos_payment_settle', '=', True), ('company_id', '=', company_id)]"/>
                         </group>
 
                         <group string="Cấu hình hành động">

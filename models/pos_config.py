@@ -8,7 +8,11 @@ class PosConfig(models.Model):
     _inherit = "pos.config"
 
     is_enabled_debt_backend = fields.Boolean(string="Enabled debt backend", index=True)
-    is_pos_payemt_settle = fields.Boolean(string="POS Payment Settle", index=True)
+    is_pos_payment_settle = fields.Boolean(
+        string="POS Payment Settle",
+        index=True,
+        help="Enable this option to allow the POS to process payments for outstanding debt orders",
+    )
 
     # @api.model
     # def web_search_read(
@@ -22,7 +26,7 @@ class PosConfig(models.Model):
     # ):
 
     #     domain = fields.Domain.AND(
-    #         [domain or [], [("is_pos_payemt_settle", "=", False)]]
+    #         [domain or [], [("is_pos_payment_settle", "=", False)]]
     #     )
 
     #     return super().web_search_read(

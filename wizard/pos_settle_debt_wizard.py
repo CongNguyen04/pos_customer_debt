@@ -1,6 +1,8 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
+import logging
 
+_logger = logging.getLogger(__name__)
 
 class PosSettleDebtWizard(models.TransientModel):
     _name = "pos.settle.debt.wizard"
@@ -33,6 +35,7 @@ class PosSettleDebtWizard(models.TransientModel):
     config_id = fields.Many2one(
         "pos.config", related="order_id.config_id", readonly=True
     )
+    config_id_settle = fields.Many2one("pos.config", string="POS Settle")
 
     @api.depends("order_id", "config_id")
     def _compute_available_payment_methods(self):
@@ -124,9 +127,14 @@ class PosSettleDebtWizard(models.TransientModel):
         """Tạo order mới để ghi nhận thanh toán debt"""
         settle_source = self._get_settle_source()
         # Tìm session đang mở của config
-        session = self.env["pos.session"].search(
-            [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
-        )
+        config_settle = self.config_id_settle
+        if not config_settle:
+            session = self.env["pos.session"].search(
+                [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
+            )
+        else:
+            _logger.info(f'Config settle {self.config_id_settle}')
+            
 
         payment_method_later = (
             self.env["pos.payment.method"]
@@ -222,7 +230,10 @@ class PosSettleDebtWizard(models.TransientModel):
             if not account_move:
                 raise UserError("Not account move in create order wizard")
             account_move.sudo().write(
-                {"pos_order_line_ids": [(4, new_order_line.id)], "pos_amount_unsettled": 0.0}
+                {
+                    "pos_order_line_ids": [(4, new_order_line.id)],
+                    "pos_amount_unsettled": 0.0,
+                }
             )
 
         # Thêm payment line 1
