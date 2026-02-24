@@ -13,6 +13,14 @@ class PosConfig(models.Model):
         index=True,
         help="Enable this option to allow the POS to process payments for outstanding debt orders",
     )
+    config_settle_ids = fields.Many2many(
+        "pos.config",
+        "pos_config_settle_rel",
+        "origin_pos_id",
+        "settle_pos_id",
+        string="Allowed Debt Payment POS",
+        help="Select which POS can process debt payment orders from this POS.",
+    )
 
     # @api.model
     # def web_search_read(

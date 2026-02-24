@@ -13,6 +13,9 @@
                     <setting id="is_pos_payment_settle" string="POS Payment Settle" help="Enable this option to allow the POS to process payments for outstanding debt orders">
                         <field name="is_pos_payment_settle"/>
                     </setting>
+                    <setting id="config_settle_ids" string="Allowed Debt Payment POS" help="Select which POS can process debt payment orders from this POS" invisible='is_pos_payment_settle'>
+                        <field name="config_settle_ids" widget="many2many_tags" invisible='is_pos_payment_settle' domain="[('is_pos_payment_settle', '=', True)]" />
+                    </setting>
                 </block>
             </xpath>
         </field>

@@ -14,12 +14,19 @@ class ResConfigSettings(models.TransientModel):
         help="Enabled debt in Backend",
         index=True,
     )
-    
+
     is_pos_payment_settle = fields.Boolean(
         related="pos_config_id.is_pos_payment_settle",
         readonly=False,
         string="POS Payment Settle",
         index=True,
+    )
+
+    config_settle_ids = fields.Many2many(
+        related="pos_config_id.config_settle_ids", 
+        readonly=False,
+        index=True,
+        string="Allowed Debt Payment POS"
     )
 
     def set_values(self):
