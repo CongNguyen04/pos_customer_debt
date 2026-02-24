@@ -35,7 +35,35 @@ class PosSettleDebtWizard(models.TransientModel):
     config_id = fields.Many2one(
         "pos.config", related="order_id.config_id", readonly=True
     )
-    config_id_settle = fields.Many2one("pos.config", string="POS Settle")
+    config_settle_ids = fields.Many2one(
+        "pos.config",
+        required=True,
+        string="POS Settle",
+        domain="[('id', 'in', available_config_settle_ids)]",
+    )
+    available_config_settle_ids = fields.Many2many(
+        "pos.config", compute="_compute_config_ids_settle"
+    )
+
+    @api.depends("order_id", "config_id")
+    def _compute_config_ids_settle(self):
+        for record in self:
+            _logger.info(f"record: {record}")
+            config_settle_ids = record.config_id.config_settle_ids
+            if config_settle_ids:
+                record.available_config_settle_ids = config_settle_ids
+            else:
+                config_settle_ids = (
+                    self.env["pos.config"]
+                    .sudo()
+                    .search(
+                        [
+                            ("company_id", "=", self.env.company.id),
+                            ("is_pos_payment_settle", "=", True),
+                        ],
+                    )
+                )
+                record.available_config_settle_ids = config_settle_ids
 
     @api.depends("order_id", "config_id")
     def _compute_available_payment_methods(self):
@@ -127,14 +155,14 @@ class PosSettleDebtWizard(models.TransientModel):
         """Tạo order mới để ghi nhận thanh toán debt"""
         settle_source = self._get_settle_source()
         # Tìm session đang mở của config
-        config_settle = self.config_id_settle
+        config_settle = self.config_settle_ids
         if not config_settle:
             session = self.env["pos.session"].search(
-                [("config_id", "=", self.config_id.id), ("state", "=", "opened")], limit=1
+                [("config_id", "=", self.config_id.id), ("state", "=", "opened")],
+                limit=1,
             )
         else:
-            _logger.info(f'Config settle {self.config_id_settle}')
-            
+            _logger.info(f"Config settle {self.config_settle_ids}")
 
         payment_method_later = (
             self.env["pos.payment.method"]
