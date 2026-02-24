@@ -339,7 +339,7 @@ class SettleConfiguration(models.Model):
                 'code': f'model.browse({record.id})._execute_settle_action()',
                 'interval_number': record._get_interval_number(),
                 'interval_type': record._get_interval_type(),
-                'is_active': True,
+                'active': True,
                 'nextcall': nextcall,
                 'user_id': record.user_id.id,
             }
