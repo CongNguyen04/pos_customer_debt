@@ -65,13 +65,13 @@ class PosSettleDebtWizard(models.TransientModel):
                 )
                 record.available_config_settle_ids = config_settle_ids
 
-    @api.depends("order_id", "config_id")
+    @api.depends("order_id", "config_settle_ids")
     def _compute_available_payment_methods(self):
         for wizard in self:
-            if wizard.config_id:
+            if wizard.config_settle_ids:
                 # Lọc payment methods, loại trừ "pay_later"
                 wizard.available_payment_method_ids = (
-                    wizard.config_id.payment_method_ids.filtered(
+                    wizard.config_settle_ids.payment_method_ids.filtered(
                         lambda pm: pm.type != "pay_later"
                     )
                 )
@@ -155,20 +155,15 @@ class PosSettleDebtWizard(models.TransientModel):
         """Tạo order mới để ghi nhận thanh toán debt"""
         settle_source = self._get_settle_source()
         # Tìm session đang mở của config
-        config_settle = self.config_settle_ids
-        if not config_settle:
-            session = self.env["pos.session"].search(
-                [("config_id", "=", self.config_id.id), ("state", "=", "opened")],
-                limit=1,
-            )
-        else:
-            _logger.info(f"Config settle {self.config_settle_ids}")
-
+        session = self.env["pos.session"].search(
+            [("config_id", "=", self.config_settle_ids.id), ("state", "=", "opened")],
+            limit=1,
+        )
         payment_method_later = (
             self.env["pos.payment.method"]
             .search(
                 [
-                    ("id", "in", self.config_id.payment_method_ids.ids),
+                    ("id", "in", self.config_settle_ids.payment_method_ids.ids),
                 ]
             )
             .filtered(lambda p: p.type == "pay_later")
@@ -189,7 +184,7 @@ class PosSettleDebtWizard(models.TransientModel):
         # Tạo order mới
         order_vals = {
             "session_id": session.id,
-            "config_id": self.config_id.id,
+            "config_id": self.config_settle_ids.id,
             "partner_id": self.partner_id.id,
             "pricelist_id": self.partner_id.property_product_pricelist.id,
             "fiscal_position_id": (
@@ -208,9 +203,9 @@ class PosSettleDebtWizard(models.TransientModel):
 
         # Thêm order line cho settle debt product
         settle_product = (
-            self.config_id.settle_due_product_id
+            self.config_settle_ids.settle_due_product_id
             if not self.invoice
-            else self.config_id.settle_invoice_product_id
+            else self.config_settle_ids.settle_invoice_product_id
         )
         if not settle_product:
             raise UserError(_("Settle due product is not configured in POS settings."))
