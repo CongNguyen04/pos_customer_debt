@@ -1,5 +1,5 @@
 from odoo import models, fields, api, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -76,6 +76,12 @@ class PosOrder(models.Model):
         self.ensure_one()
         context = self.env.context
         settle_source = None
+        config_settle_ids  = self.env["pos.config"].sudo().search(
+            [
+                ("company_id", "=", self.env.company.id),
+                ("is_pos_payment_settle", "=", True),
+            ],
+        )
         if context:
             settle_source = context.get("settle_source", "")
         if not settle_source:
@@ -83,6 +89,8 @@ class PosOrder(models.Model):
         if settle_source == "pos_order_debt":
             if self.customer_due_total <= 0:
                 raise UserError(_("This order has no outstanding debt."))
+        if not config_settle_ids:
+            raise ValidationError(_("POS settlement configuration is required."))
 
         return {
             "name": _("Settle Debt Payment"),
