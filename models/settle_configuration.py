@@ -476,9 +476,12 @@ class SettleConfiguration(models.Model):
                 
                 if close_result.get('success'):
                     if self.delay_between_actions > 0:
-                        is_delayed_open = True
-                        self._schedule_delayed_open_thread()
-                        history_vals['notes'] = f'Đã lên lịch mở phiên sau {self.delay_between_actions} phút'
+                        if self.is_active and self.state == 'active':
+                            is_delayed_open = True
+                            self._schedule_delayed_open_thread()
+                            history_vals['notes'] = f'Đã lên lịch mở phiên sau {self.delay_between_actions} phút'
+                        else:
+                            history_vals['notes'] = f'Cấu hình đang tạm dừng hoặc chưa kích hoạt sẽ không tự động mở phiên mới'
                     else:
                         open_result = self._open_pos_session()
                         history_vals.update({
@@ -504,22 +507,23 @@ class SettleConfiguration(models.Model):
             
             if self.action_type == 'close_and_open':
                 if is_delayed_open:
-                    # Trường hợp delayed open: chỉ dựa vào close_success
                     if history_vals.get('close_success'):
                         history_vals['status'] = 'success'
                     else:
                         history_vals['status'] = 'failed'
                 else:
-                    # Trường hợp immediate open hoặc close failed -> open
                     close_ok = history_vals.get('close_success', False)
                     open_ok = history_vals.get('open_success', False)
-                    
-                    if close_ok and open_ok:
-                        history_vals['status'] = 'success'
-                    elif close_ok or open_ok:
-                        history_vals['status'] = 'partial'
+                    if self.is_active and self.state == 'active':    
+                        if close_ok and open_ok:
+                            history_vals['status'] = 'success'
+                        elif close_ok or open_ok:
+                            history_vals['status'] = 'partial'
+                        else:
+                            history_vals['status'] = 'failed'
                     else:
-                        history_vals['status'] = 'failed'
+                        if close_ok or open_ok:
+                            history_vals['status'] = 'success'
             else:
                 close_ok = history_vals.get('close_success', False)
                 open_ok = history_vals.get('open_success', False)
