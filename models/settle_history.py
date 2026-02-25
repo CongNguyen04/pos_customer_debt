@@ -50,7 +50,7 @@ class SettleActionHistory(models.Model):
     status = fields.Selection(
         [
             ('success', 'Thành công'),
-            ('partial', 'Một phần thành công'),
+            ('partial', 'Hoàn thành một phần'),
             ('failed', 'Thất bại'),
         ],
         string='Trạng thái',
