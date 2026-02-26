@@ -22,26 +22,28 @@ class PosConfig(models.Model):
         help="Select which POS can process debt payment orders from this POS.",
     )
 
-    # @api.model
-    # def web_search_read(
-    #     self,
-    #     domain=None,
-    #     specification=None,
-    #     offset=0,
-    #     limit=None,
-    #     order=None,
-    #     count_limit=None,
-    # ):
-
-    #     domain = fields.Domain.AND(
-    #         [domain or [], [("is_pos_payment_settle", "=", False)]]
-    #     )
-
-    #     return super().web_search_read(
-    #         domain=domain,
-    #         specification=specification,
-    #         offset=offset,
-    #         limit=limit,
-    #         order=order,
-    #         count_limit=count_limit,
-    #     )
+    @api.model
+    def web_search_read(
+        self,
+        domain=None,
+        specification=None,
+        offset=0,
+        limit=None,
+        order=None,
+        count_limit=None,
+    ):
+        is_show_pos_payment_settle = self.env.company.is_show_pos_payment_settle
+        if not is_show_pos_payment_settle:
+            domain = fields.Domain.AND(
+                [domain or [], [("is_pos_payment_settle", "=", False)]]
+            )
+        else:
+            domain = fields.Domain.AND([domain or []])
+        return super().web_search_read(
+            domain=domain,
+            specification=specification,
+            offset=offset,
+            limit=limit,
+            order=order,
+            count_limit=count_limit,
+        )

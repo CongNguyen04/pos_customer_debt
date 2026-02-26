@@ -22,16 +22,25 @@ class ResConfigSettings(models.TransientModel):
         index=True,
     )
 
+    is_show_pos_payment_settle = fields.Boolean(
+        related="company_id.is_show_pos_payment_settle",
+        string="Show in Debt Payment Dashboard",
+        index=True,
+        readonly=False,
+        help="Show this POS in the dashboard list for processing debt payments.",
+    )
+
     config_settle_ids = fields.Many2many(
-        related="pos_config_id.config_settle_ids", 
+        related="pos_config_id.config_settle_ids",
         readonly=False,
         index=True,
-        string="Allowed Debt Payment POS"
+        string="Allowed Debt Payment POS",
     )
 
     def set_values(self):
         res = super().set_values()
         self.update_enabled_debt_pos()
+        self._update_pos_payment_settle()
         return res
 
     def update_enabled_debt_pos(self):
@@ -47,6 +56,42 @@ class ResConfigSettings(models.TransientModel):
                     pos_config.write({"is_enabled_debt_backend": False})
         except Exception as e:
             _logger.error(f"Error update pos debt {e}")
+            raise
+
+    def _update_pos_payment_settle(self):
+        try:
+            config_settle_ids = self.config_settle_ids.ids
+            if config_settle_ids:
+                config_id = (
+                    self.env["pos.config"]
+                    .sudo()
+                    .search([("id", "in", config_settle_ids)])
+                )
+                if config_id:
+                    config_id.write({"is_pos_payment_settle": True})
+                config_ids_not_selected = (
+                    self.env["pos.config"]
+                    .sudo()
+                    .search(
+                        [
+                            ("config", "not in", config_settle_ids),
+                            ("is_pos_payment_settle", "=", True),
+                        ]
+                    )
+                )
+                if config_ids_not_selected:
+                    config_ids_not_selected.write({"is_pos_payment_settle": False})
+            else:
+                config_id = (
+                    self.env["pos.config"]
+                    .sudo()
+                    .search([("is_pos_payment_settle", "=", True)])
+                )
+                if config_id:
+                    config_id.write({"is_pos_payment_settle": False})
+        except Exception as e:
+            _logger.error(f"Error when update pos payemnt settle config: {e}")
+            raise
 
     def search_pos_debt_backend(self, state):
         try:
