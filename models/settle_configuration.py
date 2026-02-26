@@ -242,7 +242,7 @@ class SettleConfiguration(models.Model):
     def _compute_success_rate(self):
         for record in self:
             if record.total_executions > 0:
-                record.success_rate = (record.success_count / record.total_executions) * 100
+                record.success_rate = (record.success_count / record.total_executions)
             else:
                 record.success_rate = 0.0
 
