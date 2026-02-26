@@ -219,7 +219,6 @@
                                 <group string="Kết quả">
                                     <field name="success_count" readonly="1"/>
                                     <field name="failed_count" readonly="1"/>
-                                    <field name="success_rate" readonly="1" widget="progressbar"/>
                                 </group>
                             </group>
                         </page>
