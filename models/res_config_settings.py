@@ -74,7 +74,7 @@ class ResConfigSettings(models.TransientModel):
                     .sudo()
                     .search(
                         [
-                            ("config", "not in", config_settle_ids),
+                            ("id", "not in", config_settle_ids),
                             ("is_pos_payment_settle", "=", True),
                         ]
                     )
