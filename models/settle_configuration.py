@@ -682,6 +682,8 @@ class SettleConfiguration(models.Model):
             
             result['success'] = True
             _logger.info(f'Đã đóng phiên POS: {session.name}')
+            #TODO fillter and write info payment settle for chatter history when close session
+            info_payment = self.env['pos.payment'].search([('session_id', '=', session.id),('payment_method_id.journal_id', '!=', False)])
             
         except Exception as e:
             error_msg = str(e)

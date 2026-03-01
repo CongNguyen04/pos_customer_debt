@@ -4,6 +4,7 @@ from odoo.exceptions import UserError
 
 class SettleActionHistory(models.Model):
     _name = "settle.action.history"
+    _inherit = ["mail.thread","mail.activity.mixin"]
     _description = "Settle Action History"
     _order = "execution_date desc"
     _rec_name = "display_name"
@@ -167,23 +168,11 @@ class SettleActionHistory(models.Model):
         return {
             'type': 'ir.actions.act_window',
             'name': _('Phiên đã đóng'),
-            'res_model': 'pos.session',
+            'res_model': 'pos.payment',
             'res_id': self.closed_session_id.id,
-            'view_mode': 'form',
+            'view_mode': 'list,form',
+            'domain': [('session_id', '=', self.closed_session_id.id),('payment_method_id.journal_id', '!=', False)],
+            'views': [(self.env.ref('pos_customer_debt.view_pos_payment_list_inherit').id, 'list')],
             'target': 'current',
         }
-    
-    def action_view_opened_session(self):
-        """Xem phiên đã mở"""
-        self.ensure_one()
-        if not self.opened_session_id:
-            raise UserError(_('Không tìm thấy phiên đã mở'))
         
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Phiên đã mở'),
-            'res_model': 'pos.session',
-            'res_id': self.opened_session_id.id,
-            'view_mode': 'form',
-            'target': 'current',
-        }

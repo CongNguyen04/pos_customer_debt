@@ -42,23 +42,13 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
-                        <button name="action_view_closed_session" 
-                                type="object" 
-                                class="oe_stat_button" 
-                                icon="fa-times-circle"
-                                invisible="not closed_session_id">
+                        <button name="action_view_closed_session"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-history"
+                            invisible="not closed_session_id">
                             <div class="o_field_widget o_stat_info">
-                                <span class="o_stat_text">Phiên đã đóng</span>
-                            </div>
-                        </button>
-                        
-                        <button name="action_view_opened_session" 
-                                type="object" 
-                                class="oe_stat_button" 
-                                icon="fa-check-circle"
-                                invisible="not opened_session_id">
-                            <div class="o_field_widget o_stat_info">
-                                <span class="o_stat_text">Phiên đã mở</span>
+                                <span class="o_stat_text">Xem phiên đã đóng</span>
                             </div>
                         </button>
                     </div>
@@ -111,7 +101,24 @@
                         </page>
                     </notebook>
                 </sheet>
+                <chatter/>
             </form>
+        </field>
+    </record>
+
+    <record id="view_pos_payment_list_inherit" model="ir.ui.view">
+        <field name="name">pos.payment.list.inherit</field>
+        <field name="model">pos.payment</field>
+        <field name="priority">1000</field>
+        <field name="arch" type="xml">
+            <list string="Payments" create="0" delete="0">
+                <field name="currency_id" column_invisible="True" />
+                <field name="payment_date"/>
+                <field name="payment_method_id" />
+                <field name="pos_order_id" />
+                <field name="user_id" widget="many2one_avatar_employee"/>
+                <field name="amount" />
+            </list>
         </field>
     </record>
 
