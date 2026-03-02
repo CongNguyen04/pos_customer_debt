@@ -3,6 +3,9 @@ from odoo import _, api, fields, models, tools
 from typing import Dict, Any
 from odoo.exceptions import UserError, ValidationError
 from datetime import datetime, timedelta
+from collections import defaultdict
+from odoo.tools.misc import formatLang
+from markupsafe import Markup
 import calendar
 import logging
 import pytz
@@ -431,6 +434,7 @@ class SettleConfiguration(models.Model):
         self.ensure_one()
         
         start_time = fields.Datetime.now()
+        infor_payment = None
         history_vals = {
             'config_id': self.id,
             'action_type': self.action_type,
@@ -465,6 +469,7 @@ class SettleConfiguration(models.Model):
             elif self.action_type == 'close_and_open':
                 is_delayed_open = False
                 close_result = self._close_pos_session()
+                infor_payment = close_result.get('info_payment', None)
                 history_vals.update({
                     'closed_session_id': close_result.get('session_id'),
                     'closed_session_name': close_result.get('session_name'),
@@ -530,6 +535,7 @@ class SettleConfiguration(models.Model):
                 history_vals['status'] = 'success' if (close_ok or open_ok) else 'failed'
             
             closed_session_id = history_vals.get('closed_session_id', '')
+            settle_history = None
             if closed_session_id:
                 settle_history = self.env['settle.action.history'].sudo().search([
                     ('opened_session_id', '=', closed_session_id)
@@ -537,9 +543,9 @@ class SettleConfiguration(models.Model):
                 if settle_history:
                     settle_history.write(history_vals)
                 else:
-                    self.env['settle.action.history'].create(history_vals)
+                    settle_history = self.env['settle.action.history'].create(history_vals)
             else:
-                self.env['settle.action.history'].create(history_vals)
+                settle_history = self.env['settle.action.history'].create(history_vals)
             
             self.write({
                 'last_run_date': fields.Datetime.now(),
@@ -558,6 +564,9 @@ class SettleConfiguration(models.Model):
             self.message_post(
                 body=_('Thực thi thành công lúc %s') % fields.Datetime.now()
             )
+            
+            if settle_history and infor_payment:
+                self.log_payment_summary(settle_history, infor_payment)
             
         except Exception as e:
             error_msg = str(e)
@@ -681,10 +690,9 @@ class SettleConfiguration(models.Model):
                     session.action_pos_session_validate()
             
             result['success'] = True
-            _logger.info(f'Đã đóng phiên POS: {session.name}')
-            #TODO fillter and write info payment settle for chatter history when close session
             info_payment = self.env['pos.payment'].search([('session_id', '=', session.id),('payment_method_id.journal_id', '!=', False)])
-            
+            result['info_payment'] = info_payment
+            _logger.info(f'Đã đóng phiên POS: {session.name}')
         except Exception as e:
             error_msg = str(e)
             result['error'] = error_msg
@@ -750,7 +758,35 @@ class SettleConfiguration(models.Model):
             raise UserError(_('Lỗi khi mở phiên: %s') % error_msg)
         
         return result
-    
+
+    def log_payment_summary(self, settle_history, payment_ids):
+        amount_map = defaultdict(lambda: defaultdict(float))
+
+        for pay in payment_ids:
+            user = pay.user_id
+            method = pay.payment_method_id
+            amount_map[user][method] += pay.amount
+
+        currency = self.env.company.currency_id
+
+        lines = ["<b>Tổng tiền theo user & phương thức:</b>"]
+
+        for user, methods in amount_map.items():
+            user_total = sum(methods.values())
+            formatted_total = formatLang(self.env, user_total, currency_obj=currency)
+            lines.append(f"<br/><b>{user.name} - {formatted_total}</b>")
+
+            for method, amount in methods.items():
+                formatted = formatLang(self.env, amount, currency_obj=currency)
+                lines.append(f"&nbsp;&nbsp;- {method.name}: {formatted}")
+
+        message = "<br/>".join(lines)
+
+        settle_history.message_post(
+            body=Markup(message),
+            subtype_xmlid="mail.mt_note"
+        )
+
     def _schedule_delayed_open_thread(self):
         """Delay rồi mở phiên bằng threading"""
         self.ensure_one()
