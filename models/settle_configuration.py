@@ -763,7 +763,7 @@ class SettleConfiguration(models.Model):
         amount_map = defaultdict(lambda: defaultdict(float))
 
         for pay in payment_ids:
-            user = pay.user_id
+            user = pay.create_uid
             method = pay.payment_method_id
             amount_map[user][method] += pay.amount
 
