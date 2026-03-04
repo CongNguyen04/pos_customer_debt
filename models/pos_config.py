@@ -12,6 +12,7 @@ class PosConfig(models.Model):
         string="POS Payment Settle",
         index=True,
         help="Enable this option to allow the POS to process payments for outstanding debt orders",
+        default=False
     )
     config_settle_ids = fields.Many2many(
         "pos.config",
@@ -20,6 +21,12 @@ class PosConfig(models.Model):
         "settle_pos_id",
         string="Allowed Debt Payment POS",
         help="Select which POS can process debt payment orders from this POS.",
+    )
+    is_show_pos_payment_settle = fields.Boolean(
+        string="Show in Debt Payment Dashboard",
+        index=True,
+        help="Show this POS in the dashboard list for processing debt payments",
+        default=False
     )
 
     @api.model
@@ -32,13 +39,11 @@ class PosConfig(models.Model):
         order=None,
         count_limit=None,
     ):
-        is_show_pos_payment_settle = self.env.company.is_show_pos_payment_settle
-        if not is_show_pos_payment_settle:
-            domain = fields.Domain.AND(
-                [domain or [], [("is_pos_payment_settle", "=", False)]]
-            )
-        else:
-            domain = fields.Domain.AND([domain or []])
+        sub_domain = fields.Domain.OR([
+            [("is_pos_payment_settle", "=", False)],
+            [("is_show_pos_payment_settle", "=", True)]
+        ])
+        domain = fields.Domain.AND([domain or [], sub_domain])
         return super().web_search_read(
             domain=domain,
             specification=specification,

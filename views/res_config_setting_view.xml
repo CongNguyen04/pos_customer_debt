@@ -10,7 +10,7 @@
                     <setting id="settle_debt" string="Enabled Settle Debt" help="Enabled Settle Debt in Backend">
                         <field name="is_enabled_debt_backend"/>
                     </setting>
-                    <setting id="is_show_pos_payment_settle" string="Show in Debt Payment Dashboard" help="Show this POS in the dashboard list for processing debt payments">
+                    <setting invisible="not is_pos_payment_settle" id="is_show_pos_payment_settle" string="Show in Debt Payment Dashboard" help="Show this POS in the dashboard list for processing debt payments">
                         <field name="is_show_pos_payment_settle"/>
                     </setting>
                     <setting invisible="is_pos_payment_settle" id="config_settle_ids" string="Allowed Debt Payment POS" help="Select which POS can process debt payment orders from this POS">
