@@ -581,7 +581,7 @@ class SettleConfiguration(models.Model):
                 'error_message': error_msg,
                 'duration_seconds': duration,
             })
-            self.env['settle.action.history'].create(history_vals)
+            settle_history.sudo().write(history_vals)
             
             self.write({
                 'last_run_date': fields.Datetime.now(),
